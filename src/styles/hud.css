@@ -5,13 +5,65 @@
 }
 
 html,
-body,
-#game-root {
+body {
   width: 100%;
-  height: 100%;
+  min-height: 100vh;
+  background: radial-gradient(circle at top, #1b2f4a 0%, #0d1624 72%);
+  color: #f4eedc;
+  font-family: 'Nunito', system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 16px;
+}
+
+#page-shell {
+  width: min(94vw, 1120px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+#page-header {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px;
+}
+
+#page-header h1 {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffe28c;
+  letter-spacing: 1px;
+}
+
+.header-hint {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #9ec4e8;
+}
+
+#game-stage {
+  position: relative;
+  width: min(94vw, 1120px);
+  height: min(76vh, 660px);
+  min-height: 360px;
+  border-radius: 14px;
   overflow: hidden;
   background: #101d2e;
-  font-family: 'Nunito', system-ui, sans-serif;
+  border: 2px solid rgba(231, 185, 77, 0.55);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(108, 245, 255, 0.14);
+  outline: none;
   user-select: none;
 }
 
@@ -19,11 +71,33 @@ body,
   display: block;
   width: 100%;
   height: 100%;
-  cursor: crosshair;
+  cursor: default;
+}
+
+#game-canvas.dragging {
+  cursor: grabbing;
+}
+
+#controls-strip {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(11, 20, 36, 0.72);
+  border: 1px solid rgba(231, 185, 77, 0.25);
+  font-size: 11.5px;
+  color: #dbe8f6;
+}
+
+#controls-strip strong {
+  color: #ffe066;
 }
 
 #hud-root {
-  position: fixed;
+  position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 10;
@@ -31,7 +105,7 @@ body,
 
 /* Z-Targeting Cinematic Letterbox Bars */
 .letterbox-bar {
-  position: fixed;
+  position: absolute;
   left: 0;
   right: 0;
   height: 0;
@@ -48,14 +122,14 @@ body,
   border-top: 1px solid rgba(240, 194, 77, 0.25);
 }
 .hud-locked .letterbox-bar {
-  height: 44px;
+  height: 36px;
 }
 
 /* Floating Z-Targeting Reticle */
 .lock-reticle {
-  position: fixed;
-  width: 54px;
-  height: 54px;
+  position: absolute;
+  width: 50px;
+  height: 50px;
   transform: translate(-50%, -50%);
   pointer-events: none;
   opacity: 0;
@@ -92,23 +166,57 @@ body,
 
 /* Top-Left Player Bars (OoT 3D Crisp Gold Frame) */
 .player-status {
-  position: fixed;
-  top: 18px;
-  left: 20px;
+  position: absolute;
+  top: 16px;
+  left: 18px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
   z-index: 14;
   transition: top 0.24s ease;
 }
 .hud-locked .player-status {
-  top: 54px;
+  top: 46px;
+}
+
+.hearts-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px;
+  margin-bottom: 1px;
+}
+
+.heart {
+  position: relative;
+  font-size: 22px;
+  line-height: 1;
+  display: inline-block;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+.heart.full {
+  color: #f4364c;
+  text-shadow: 0 0 8px rgba(255, 76, 102, 0.55);
+}
+
+.heart.half {
+  background: linear-gradient(90deg, #f4364c 50%, rgba(28, 34, 48, 0.88) 50%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.heart.empty {
+  color: rgba(28, 34, 48, 0.82);
+  opacity: 0.75;
 }
 
 .bar-frame {
   position: relative;
-  width: 248px;
-  height: 18px;
+  width: 230px;
+  height: 17px;
   background: rgba(12, 20, 34, 0.78);
   border: 2px solid #e7b94d;
   border-radius: 999px;
@@ -116,12 +224,12 @@ body,
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), inset 0 1px 4px rgba(0, 0, 0, 0.6);
 }
 .bar-frame.small {
-  width: 206px;
+  width: 192px;
   height: 14px;
 }
 .bar-frame.tiny {
-  width: 174px;
-  height: 11px;
+  width: 162px;
+  height: 10px;
 }
 .bar-fill {
   height: 100%;
@@ -147,7 +255,7 @@ body,
   align-items: center;
   justify-content: space-between;
   padding: 0 9px;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
   color: #fffdf5;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
@@ -169,7 +277,7 @@ body,
   background: rgba(12, 22, 38, 0.78);
   border: 1.5px solid rgba(231, 185, 77, 0.85);
   color: #fff7dc;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
@@ -184,11 +292,11 @@ body,
 
 /* Top-Center Boss Health Bar */
 .boss-hud {
-  position: fixed;
-  top: 20px;
+  position: absolute;
+  top: 16px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(500px, 72vw);
+  width: min(440px, 60%);
   text-align: center;
   opacity: 0;
   pointer-events: none;
@@ -196,24 +304,24 @@ body,
   z-index: 14;
 }
 .hud-locked .boss-hud {
-  top: 52px;
+  top: 44px;
 }
 .boss-hud.visible {
   opacity: 1;
 }
 .boss-name {
   font-family: 'Cinzel', Georgia, serif;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   color: #ffeab3;
-  letter-spacing: 1.4px;
+  letter-spacing: 1.2px;
   text-transform: uppercase;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
   margin-bottom: 5px;
 }
 .boss-bar-frame {
   width: 100%;
-  height: 15px;
+  height: 14px;
   background: rgba(14, 14, 22, 0.82);
   border: 2px solid #e7b94d;
   border-radius: 6px;
@@ -229,22 +337,22 @@ body,
 
 /* Bottom-Right Spell Slots */
 .spell-bar {
-  position: fixed;
-  right: 22px;
-  bottom: 22px;
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
   display: flex;
-  gap: 12px;
+  gap: 10px;
   z-index: 14;
   transition: bottom 0.24s ease;
 }
 .hud-locked .spell-bar {
-  bottom: 54px;
+  bottom: 46px;
 }
 .spell-slot {
   position: relative;
-  width: 68px;
-  height: 76px;
-  border-radius: 14px;
+  width: 64px;
+  height: 72px;
+  border-radius: 13px;
   background: rgba(11, 20, 36, 0.82);
   border: 2px solid #e7b94d;
   display: flex;
@@ -261,12 +369,12 @@ body,
   border-color: #6a7384;
 }
 .spell-icon {
-  font-size: 23px;
+  font-size: 22px;
   line-height: 1;
   filter: drop-shadow(0 0 6px rgba(92, 244, 255, 0.65));
 }
 .spell-label {
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 800;
   color: #f6f2df;
   text-transform: uppercase;
@@ -274,7 +382,7 @@ body,
   text-align: center;
 }
 .spell-key {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 800;
   color: #ffe066;
 }
@@ -298,16 +406,16 @@ body,
 
 /* Top-Right Compact Controls Pill */
 .top-right-info {
-  position: fixed;
-  top: 18px;
-  right: 20px;
+  position: absolute;
+  top: 16px;
+  right: 18px;
   display: flex;
   gap: 8px;
   z-index: 14;
   transition: top 0.24s ease;
 }
 .hud-locked .top-right-info {
-  top: 54px;
+  top: 46px;
 }
 .mini-pill {
   padding: 5px 11px;
@@ -322,17 +430,17 @@ body,
 
 /* Context Interaction Prompt */
 .interact-prompt {
-  position: fixed;
+  position: absolute;
   left: 50%;
-  bottom: 120px;
+  bottom: 102px;
   transform: translateX(-50%);
-  padding: 9px 20px;
+  padding: 8px 18px;
   border-radius: 999px;
   background: rgba(10, 20, 36, 0.88);
   border: 2px solid #ffe066;
   color: #fff8df;
   font-family: 'Cinzel', Georgia, serif;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
   opacity: 0;
@@ -357,25 +465,26 @@ body,
 
 /* Toast Notifications */
 .toast-banner {
-  position: fixed;
-  top: 22%;
+  position: absolute;
+  top: 20%;
   left: 50%;
   transform: translateX(-50%) translateY(-10px);
-  padding: 12px 26px;
+  padding: 11px 22px;
   border-radius: 12px;
   background: linear-gradient(135deg, rgba(16, 32, 58, 0.92), rgba(20, 48, 72, 0.92));
   border: 2px solid #ffe066;
   color: #fff8dd;
   font-family: 'Cinzel', Georgia, serif;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 700;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.5px;
   text-align: center;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 18px rgba(108, 245, 255, 0.25);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.28s ease, transform 0.28s ease;
   z-index: 18;
+  max-width: 82%;
 }
 .toast-banner.visible {
   opacity: 1;
@@ -384,25 +493,24 @@ body,
 
 /* Help Overlay (toggle H) */
 .controls-panel {
-  position: fixed;
-  left: 20px;
-  bottom: 22px;
-  padding: 12px 15px;
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  padding: 10px 13px;
   border-radius: 12px;
   background: rgba(10, 19, 34, 0.84);
   border: 1.5px solid rgba(231, 185, 77, 0.72);
   color: #f4efd8;
-  font-size: 12px;
-  line-height: 1.55;
+  font-size: 11.5px;
+  line-height: 1.52;
   z-index: 14;
   transition: bottom 0.24s ease, opacity 0.2s ease;
 }
 .hud-locked .controls-panel {
-  bottom: 54px;
+  bottom: 46px;
 }
 .controls-panel.hidden {
-  opacity: 0;
-  pointer-events: none;
+  display: none;
 }
 .controls-panel strong {
   color: #ffe066;
@@ -410,7 +518,7 @@ body,
 
 /* Start / Defeat / Victory Overlay */
 .overlay-screen {
-  position: fixed;
+  position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
@@ -422,15 +530,13 @@ body,
   padding: 24px;
   pointer-events: auto;
   z-index: 25;
-  transition: opacity 0.25s ease;
 }
 .overlay-screen.hidden {
-  opacity: 0;
-  pointer-events: none;
+  display: none !important;
 }
 .overlay-title {
   font-family: 'Cinzel', Georgia, serif;
-  font-size: clamp(32px, 5vw, 54px);
+  font-size: clamp(28px, 4.4vw, 48px);
   font-weight: 800;
   color: #ffe694;
   text-shadow: 0 4px 22px rgba(0, 0, 0, 0.85), 0 0 26px rgba(92, 242, 255, 0.4);
@@ -438,12 +544,12 @@ body,
   margin-bottom: 10px;
 }
 .overlay-subtitle {
-  max-width: 560px;
-  font-size: 16px;
+  max-width: 520px;
+  font-size: 15px;
   font-weight: 600;
   color: #dcefff;
   line-height: 1.5;
-  margin-bottom: 26px;
+  margin-bottom: 24px;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
 }
 .overlay-actions {
@@ -455,13 +561,13 @@ body,
 .fantasy-btn {
   cursor: pointer;
   pointer-events: auto;
-  padding: 13px 30px;
+  padding: 12px 28px;
   border-radius: 999px;
   border: 2px solid #ffe066;
   background: linear-gradient(135deg, #1d57b0, #1698d4);
   color: #fffdf5;
   font-family: 'Cinzel', Georgia, serif;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: 1px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5), 0 0 18px rgba(82, 242, 255, 0.35);

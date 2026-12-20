@@ -4,19 +4,43 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Projeto Mago — Battle Mage Prototype</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2310203a'/%3E%3Cpolygon points='16,3 27,16 16,29 5,16' fill='%234cf0ff' stroke='%23ffe066' stroke-width='2'/%3E%3C/svg%3E"
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Nunito:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="/assets/index-CAsH9Ke7.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-BIcbNc_s.css">
+    <script type="module" crossorigin src="/assets/index-JKyDZEHj.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BaTRyVZJ.css">
   </head>
   <body>
-    <div id="game-root">
-      <canvas id="game-canvas"></canvas>
-      <div id="hud-root"></div>
-    </div>
+    <main id="page-shell">
+      <header id="page-header">
+        <h1>Projeto Mago</h1>
+        <span class="header-hint">Clareira das Ruínas Antigas • Protótipo Web 3D</span>
+      </header>
+
+      <div id="game-stage" tabindex="0">
+        <canvas id="game-canvas"></canvas>
+        <div id="hud-root"></div>
+      </div>
+
+      <footer id="controls-strip">
+        <span><strong>WASD</strong> Mover</span>
+        <span><strong>Arrastar Botão Dir. / Setas</strong> Câmera</span>
+        <span><strong>Botão Esq / J / 1</strong> Lâmina</span>
+        <span><strong>Botão Dir / K / 2</strong> Dardo</span>
+        <span><strong>Q / L / 3</strong> Selo</span>
+        <span><strong>Shift</strong> Esquiva</span>
+        <span><strong>Espaço</strong> Pular</span>
+        <span><strong>Tab</strong> Lock-On</span>
+        <span><strong>E</strong> Interagir</span>
+      </footer>
+    </main>
   </body>
 </html>

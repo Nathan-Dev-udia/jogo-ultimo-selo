@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { getTerrainHeight, resolveHorizontalCollision, type CylinderCollider } from './world';
+import { loadGlbModel } from './assetLoader';
+import { createRuneCircleTexture } from './textures';
 import type { DamageableTarget, SpellAndVfxSystem } from './spells';
 import type { SoundFX } from './audio';
 
@@ -70,23 +72,22 @@ export class BattleMagePlayer {
   private grounded = true;
   private groundY = 0;
   private dodgeDir = new THREE.Vector3(0, 0, -1);
-  private runCycle = 0;
-  private capeSway = 0;
   private afterimageTimer = 0;
 
-  // Articulated body parts
-  private readonly bodyPivot = new THREE.Group();
-  private readonly headGroup = new THREE.Group();
-  private readonly leftArm = new THREE.Group();
-  private readonly rightArm = new THREE.Group();
-  private readonly leftLeg = new THREE.Group();
-  private readonly rightLeg = new THREE.Group();
-  private readonly capeSegments: THREE.Group[] = [];
-  private readonly staffCrystal: THREE.Mesh;
-  private readonly staffLight: THREE.PointLight;
-  private readonly arcaneBlade: THREE.Group;
-  private readonly bladeMat: THREE.MeshBasicMaterial;
-  private readonly robeMaterials: THREE.MeshStandardMaterial[] = [];
+  // Blender .glb model + AnimationMixer
+  private gltfGroup: THREE.Group | null = null;
+  private mixer: THREE.AnimationMixer | null = null;
+  private readonly animActions = new Map<string, THREE.AnimationAction>();
+  private currentAnimName = '';
+  private readonly modelMaterials: THREE.MeshStandardMaterial[] = [];
+
+  // Fallback simple silhouette while .glb loads
+  private readonly fallbackMesh: THREE.Group;
+
+  // Floating glowing left-hand Rune Cast Circle (matches concept art!)
+  private readonly castRuneMesh: THREE.Mesh;
+  private readonly castRuneMat: THREE.MeshBasicMaterial;
+  private readonly bladeLight: THREE.PointLight;
 
   private readonly spells: SpellAndVfxSystem;
   private readonly sfx: SoundFX;
@@ -102,196 +103,120 @@ export class BattleMagePlayer {
     this.sfx = sfx;
     this.onHitImpact = onHitImpact;
 
-    // Color palette matching OoT 3D vibrancy + Battle Mage cobalt/gold silhouette
-    const robeMat = new THREE.MeshStandardMaterial({ color: '#1f4fa3', roughness: 0.72, metalness: 0.08 });
-    const robeDarkMat = new THREE.MeshStandardMaterial({ color: '#153470', roughness: 0.78 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: '#f0c24d', metalness: 0.65, roughness: 0.28 });
-    const leatherMat = new THREE.MeshStandardMaterial({ color: '#5c3a21', roughness: 0.85 });
-    const shadowFaceMat = new THREE.MeshStandardMaterial({ color: '#0c1324', roughness: 0.9 });
-    const eyeMat = new THREE.MeshBasicMaterial({ color: '#6ff7ff' });
-    this.robeMaterials.push(robeMat, robeDarkMat);
+    // Minimal temporary placeholder visible only for the ~50ms while battle_mage.glb loads
+    this.fallbackMesh = new THREE.Group();
+    const fbBody = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.32, 0.9, 4, 8),
+      new THREE.MeshStandardMaterial({ color: '#1b3b82', roughness: 0.8 }),
+    );
+    fbBody.position.y = 0.8;
+    fbBody.castShadow = true;
+    this.fallbackMesh.add(fbBody);
+    this.root.add(this.fallbackMesh);
 
-    this.root.add(this.bodyPivot);
+    // Subtle cyan blade glow further along the blade so face/tunic stay warm
+    this.bladeLight = new THREE.PointLight('#22c8ff', 1.2, 5.2, 1.8);
+    this.bladeLight.position.set(0.58, 0.86, -0.92);
+    this.root.add(this.bladeLight);
 
-    // Legs / boots
-    const legGeo = new THREE.CylinderGeometry(0.13, 0.14, 0.56, 7);
-    const bootGeo = new THREE.BoxGeometry(0.24, 0.16, 0.34);
-    this.leftLeg.position.set(-0.18, 0.56, 0);
-    const lLeg = new THREE.Mesh(legGeo, robeDarkMat);
-    lLeg.position.y = -0.26;
-    lLeg.castShadow = true;
-    const lBoot = new THREE.Mesh(bootGeo, leatherMat);
-    lBoot.position.set(0, -0.49, -0.05);
-    lBoot.castShadow = true;
-    this.leftLeg.add(lLeg, lBoot);
-
-    this.rightLeg.position.set(0.18, 0.56, 0);
-    const rLeg = lLeg.clone();
-    const rBoot = lBoot.clone();
-    this.rightLeg.add(rLeg, rBoot);
-    this.bodyPivot.add(this.leftLeg, this.rightLeg);
-
-    // Flared lower tunic / battle robe skirt
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.52, 0.74, 8), robeMat);
-    skirt.position.y = 0.72;
-    skirt.castShadow = true;
-    skirt.receiveShadow = true;
-    this.bodyPivot.add(skirt);
-
-    // Gold hem trim
-    const hem = new THREE.Mesh(new THREE.CylinderGeometry(0.51, 0.535, 0.09, 8), goldMat);
-    hem.position.y = 0.39;
-    this.bodyPivot.add(hem);
-
-    // Torso
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.62, 8), robeMat);
-    torso.position.y = 1.18;
-    torso.castShadow = true;
-    torso.receiveShadow = true;
-    this.bodyPivot.add(torso);
-
-    // Gold belt + shoulder mantle
-    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.335, 0.1, 8), goldMat);
-    belt.position.y = 0.98;
-    this.bodyPivot.add(belt);
-    const mantle = new THREE.Mesh(new THREE.ConeGeometry(0.54, 0.36, 8), robeDarkMat);
-    mantle.position.y = 1.48;
-    mantle.castShadow = true;
-    this.bodyPivot.add(mantle);
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 6, 12), goldMat);
-    collar.rotation.x = Math.PI / 2;
-    collar.position.y = 1.54;
-    this.bodyPivot.add(collar);
-
-    // Hooded head with glowing cyan eyes (forward is -Z)
-    this.headGroup.position.set(0, 1.66, 0);
-    const face = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), shadowFaceMat);
-    face.position.set(0, 0.02, -0.04);
-    this.headGroup.add(face);
-
-    const eyeGeo = new THREE.SphereGeometry(0.042, 6, 6);
-    const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeL.position.set(-0.085, 0.03, -0.22);
-    const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeR.position.set(0.085, 0.03, -0.22);
-    this.headGroup.add(eyeL, eyeR);
-
-    // Pointed stylized wizard hood
-    const hoodMain = new THREE.Mesh(new THREE.SphereGeometry(0.275, 10, 8), robeMat);
-    hoodMain.scale.set(1.02, 1.06, 1.15);
-    hoodMain.position.set(0, 0.05, 0.05);
-    hoodMain.castShadow = true;
-    this.headGroup.add(hoodMain);
-
-    const hoodTip = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.52, 7), robeMat);
-    hoodTip.position.set(0, 0.14, 0.3);
-    hoodTip.rotation.x = Math.PI * 0.42;
-    hoodTip.castShadow = true;
-    this.headGroup.add(hoodTip);
-
-    const hoodTrim = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.035, 6, 12), goldMat);
-    hoodTrim.position.set(0, 0.02, -0.08);
-    this.headGroup.add(hoodTrim);
-    this.bodyPivot.add(this.headGroup);
-
-    // Segmented flowing cape (4 articulated segments lagging with velocity)
-    let parentObj: THREE.Object3D = this.bodyPivot;
-    const widths = [0.68, 0.74, 0.82, 0.88];
-    const heights = [0.3, 0.32, 0.34, 0.32];
-    for (let i = 0; i < 4; i++) {
-      const seg = new THREE.Group();
-      if (i === 0) seg.position.set(0, 1.48, 0.28);
-      else seg.position.set(0, -heights[i - 1], 0.01);
-
-      const cloth = new THREE.Mesh(
-        new THREE.BoxGeometry(widths[i], heights[i], 0.06),
-        i === 3 ? robeDarkMat : robeMat,
-      );
-      cloth.position.y = -heights[i] * 0.5;
-      cloth.castShadow = true;
-      seg.add(cloth);
-
-      if (i === 3) {
-        const trim = new THREE.Mesh(new THREE.BoxGeometry(widths[i] + 0.02, 0.06, 0.07), goldMat);
-        trim.position.y = -heights[i] + 0.02;
-        seg.add(trim);
-      }
-      parentObj.add(seg);
-      this.capeSegments.push(seg);
-      parentObj = seg;
-    }
-
-    // Left arm + conjured Arcane Blade
-    this.leftArm.position.set(-0.39, 1.4, 0);
-    const armGeo = new THREE.CylinderGeometry(0.095, 0.12, 0.56, 7);
-    const lArmMesh = new THREE.Mesh(armGeo, robeMat);
-    lArmMesh.position.y = -0.25;
-    lArmMesh.castShadow = true;
-    const lHand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 7, 7), leatherMat);
-    lHand.position.y = -0.54;
-    this.leftArm.add(lArmMesh, lHand);
-
-    this.arcaneBlade = new THREE.Group();
-    this.arcaneBlade.position.set(0, -0.55, -0.08);
-    this.arcaneBlade.rotation.x = -Math.PI * 0.5;
-    this.bladeMat = new THREE.MeshBasicMaterial({
-      color: '#5ef5ff',
+    // Floating rune circle summoned in front of the left hand during spells (NO STAFF!)
+    const castRuneTex = createRuneCircleTexture('#5ef6ff', '#ffe066');
+    castRuneTex.magFilter = THREE.NearestFilter;
+    castRuneTex.minFilter = THREE.NearestFilter;
+    this.castRuneMat = new THREE.MeshBasicMaterial({
+      map: castRuneTex,
       transparent: true,
       opacity: 0.0,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      side: THREE.DoubleSide,
     });
-    const bladeGeo = new THREE.BoxGeometry(0.07, 1.72, 0.22);
-    const bladeMesh = new THREE.Mesh(bladeGeo, this.bladeMat);
-    bladeMesh.position.y = 0.92;
-    const bladeTip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.36, 4), this.bladeMat);
-    bladeTip.position.y = 1.96;
-    bladeTip.rotation.y = Math.PI * 0.25;
-    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.1), goldMat);
-    hilt.position.y = 0.04;
-    this.arcaneBlade.add(bladeMesh, bladeTip, hilt);
-    this.arcaneBlade.scale.setScalar(0.01);
-    this.leftArm.add(this.arcaneBlade);
-    this.bodyPivot.add(this.leftArm);
+    this.castRuneMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), this.castRuneMat);
+    this.castRuneMesh.position.set(-0.48, 1.32, -0.82);
+    this.root.add(this.castRuneMesh);
 
-    // Right arm + ornate Staff with floating glowing crystal
-    this.rightArm.position.set(0.39, 1.4, 0);
-    const rArmMesh = new THREE.Mesh(armGeo, robeMat);
-    rArmMesh.position.y = -0.25;
-    rArmMesh.castShadow = true;
-    const rHand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 7, 7), leatherMat);
-    rHand.position.y = -0.54;
-    this.rightArm.add(rArmMesh, rHand);
-
-    const staffGroup = new THREE.Group();
-    staffGroup.position.set(0, -0.54, -0.08);
-    staffGroup.rotation.x = -0.28;
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 2.05, 7), leatherMat);
-    shaft.position.y = 0.6;
-    shaft.castShadow = true;
-    staffGroup.add(shaft);
-    const ringTop = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.04, 6, 12), goldMat);
-    ringTop.position.y = 1.72;
-    staffGroup.add(ringTop);
-
-    this.staffCrystal = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.145, 0),
-      new THREE.MeshBasicMaterial({ color: '#75f7ff' }),
-    );
-    this.staffCrystal.position.y = 1.75;
-    staffGroup.add(this.staffCrystal);
-
-    this.staffLight = new THREE.PointLight('#4ceeff', 4.0, 8, 1.6);
-    this.staffLight.position.set(0, 1.75, 0);
-    staffGroup.add(this.staffLight);
-
-    this.rightArm.add(staffGroup);
-    this.bodyPivot.add(this.rightArm);
+    // Load Blender-exported Battle Mage (.glb) with dreadlocks & skeletal animations
+    void this.loadBattleMageGlb();
 
     this.position.y = getTerrainHeight(this.position.x, this.position.z);
     this.groundY = this.position.y;
     this.root.position.copy(this.position);
     scene.add(this.root);
+  }
+
+  private async loadBattleMageGlb(): Promise<void> {
+    try {
+      const gltf = await loadGlbModel('/models/battle_mage.glb');
+      const model = gltf.scene;
+
+      // Blender faces -Y -> glTF +Z -> rotate PI on Y so forward aligns with Three.js -Z
+      model.rotation.y = Math.PI;
+
+      // Keep crisp PS1/PS2/3DS pixel-art texture filtering and collect materials for hurt flash
+      model.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const mat of mats) {
+            if (mat instanceof THREE.MeshStandardMaterial) {
+              if (mat.map) {
+                mat.map.magFilter = THREE.NearestFilter;
+                mat.map.minFilter = THREE.NearestFilter;
+                mat.map.generateMipmaps = false;
+                mat.map.needsUpdate = true;
+              }
+              if (mat.emissiveMap) {
+                mat.emissiveMap.magFilter = THREE.NearestFilter;
+                mat.emissiveMap.minFilter = THREE.NearestFilter;
+                mat.emissiveMap.generateMipmaps = false;
+                mat.emissiveMap.needsUpdate = true;
+              }
+              if (!this.modelMaterials.includes(mat)) {
+                this.modelMaterials.push(mat);
+              }
+            }
+          }
+        }
+      });
+
+      this.mixer = new THREE.AnimationMixer(model);
+      for (const clip of gltf.animations) {
+        const act = this.mixer.clipAction(clip);
+        const isLoop = clip.name === 'Idle' || clip.name === 'Run';
+        act.setLoop(isLoop ? THREE.LoopRepeat : THREE.LoopOnce, isLoop ? Infinity : 1);
+        act.clampWhenFinished = !isLoop;
+        this.animActions.set(clip.name, act);
+      }
+
+      this.gltfGroup = model;
+      this.fallbackMesh.visible = false;
+      this.root.add(model);
+      this.playAnim('Idle', 0.05);
+    } catch (err) {
+      console.error('Failed to load /models/battle_mage.glb:', err);
+    }
+  }
+
+  private playAnim(name: string, fade = 0.14, forceRestart = false, speed = 1.0): void {
+    if (!this.mixer) return;
+    const next = this.animActions.get(name);
+    if (!next) return;
+    if (this.currentAnimName === name && !forceRestart) {
+      next.timeScale = speed;
+      return;
+    }
+
+    const prev = this.currentAnimName ? this.animActions.get(this.currentAnimName) : undefined;
+    next.reset();
+    next.enabled = true;
+    next.timeScale = speed;
+    next.setEffectiveWeight(1);
+    if (prev && prev !== next) {
+      next.crossFadeFrom(prev, fade, false);
+    }
+    next.play();
+    this.currentAnimName = name;
   }
 
   public getGroundY(): number {
@@ -312,7 +237,8 @@ export class BattleMagePlayer {
     this.iFrames = 0.6;
     this.dead = false;
     this.root.position.copy(this.position);
-    this.bodyPivot.rotation.set(0, 0, 0);
+    if (this.gltfGroup) this.gltfGroup.rotation.x = 0;
+    this.playAnim('Idle', 0.1, true);
   }
 
   public healFull(): void {
@@ -343,7 +269,6 @@ export class BattleMagePlayer {
     this.sfx.playPlayerHurt();
     this.onHitImpact(true);
 
-    // Small knockback away from source
     const push = this.position.clone().sub(sourcePos);
     push.y = 0;
     if (push.lengthSq() > 0.001) {
@@ -365,6 +290,7 @@ export class BattleMagePlayer {
     if (this.dead || !this.grounded || this.action === 'dodge' || this.action === 'cast_rune') return;
     this.velocity.y = 10.6;
     this.grounded = false;
+    this.playAnim('Jump', 0.1, true, 1.0);
   }
 
   public tryDodge(moveDir: THREE.Vector3): void {
@@ -383,6 +309,7 @@ export class BattleMagePlayer {
       this.dodgeDir.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     }
     this.sfx.playDodge();
+    this.playAnim('Dodge', 0.06, true, 1.55);
     this.spells.spawnBurst(this.position.clone().add(new THREE.Vector3(0, 0.5, 0)), '#5cf4ff', 10, 4.2, -2, 0.9);
   }
 
@@ -409,11 +336,12 @@ export class BattleMagePlayer {
       this.yaw = Math.atan2(-dx, -dz);
     }
 
-    // Small forward combat lunge
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     this.velocity.x += fwd.x * (this.comboStep === 2 ? 6.2 : 4.2);
     this.velocity.z += fwd.z * (this.comboStep === 2 ? 6.2 : 4.2);
 
+    const slashAnim = this.comboStep === 0 ? 'Slash1' : this.comboStep === 1 ? 'Slash2' : 'Slash3';
+    this.playAnim(slashAnim, 0.05, true, 1.35);
     this.sfx.playSlash(this.comboStep);
     this.spells.spawnSlashArc(this.position, this.yaw, this.comboStep);
   }
@@ -426,7 +354,7 @@ export class BattleMagePlayer {
     this.dartCooldown = this.dartMaxCooldown;
     this.action = 'cast_dart';
     this.actionTimer = 0;
-    this.actionDuration = 0.24;
+    this.actionDuration = 0.28;
 
     let baseDir: THREE.Vector3;
     if (lockTarget && lockTarget.alive) {
@@ -440,10 +368,9 @@ export class BattleMagePlayer {
       this.yaw = Math.atan2(-baseDir.x, -baseDir.z);
     }
 
-    const origin = this.position.clone().add(new THREE.Vector3(-Math.sin(this.yaw) * 0.65, 1.45, -Math.cos(this.yaw) * 0.65));
+    const origin = this.position.clone().add(new THREE.Vector3(-Math.sin(this.yaw) * 0.85, 1.38, -Math.cos(this.yaw) * 0.85));
 
     if (this.crystalUpgraded) {
-      // Upgraded chest spell: 3 fan-homing crystal darts!
       const spreads = [-0.26, 0, 0.26];
       const up = new THREE.Vector3(0, 1, 0);
       for (const ang of spreads) {
@@ -454,6 +381,7 @@ export class BattleMagePlayer {
       this.spells.spawnCrystalDart(origin, baseDir, lockTarget, 24, 24);
     }
 
+    this.playAnim('CastDart', 0.06, true, 1.45);
     this.sfx.playCrystalCast();
     this.spells.spawnBurst(origin, '#7bf7ff', 8, 3.6, 0, 0.75);
   }
@@ -487,6 +415,7 @@ export class BattleMagePlayer {
       );
     }
 
+    this.playAnim('CastRune', 0.08, true, 1.55);
     this.sfx.playRuneCharge();
     this.spells.spawnRuneSeal(sealCenter, 4.7, 62);
   }
@@ -524,7 +453,6 @@ export class BattleMagePlayer {
         }
       }
 
-      // Apply Arcane Slash melee hitbox during swing peak
       if (this.action === 'slash' && !this.slashHitDone && this.actionTimer >= 0.07) {
         this.slashHitDone = true;
         const dmg = this.comboStep === 2 ? 34 : 20;
@@ -555,7 +483,6 @@ export class BattleMagePlayer {
           }
         }
         if (hitAny) {
-          // Battle Mage core loop: melee hits restore mana to weave spells!
           this.addMana(this.comboStep === 2 ? 14 : 9);
           this.sfx.playHit(this.comboStep === 2);
           this.onHitImpact(this.comboStep === 2);
@@ -586,7 +513,6 @@ export class BattleMagePlayer {
       this.velocity.x = THREE.MathUtils.lerp(this.velocity.x, targetVx, Math.min(1, accel * dt));
       this.velocity.z = THREE.MathUtils.lerp(this.velocity.z, targetVz, Math.min(1, accel * dt));
 
-      // Facing yaw: smoothly face lock-on target when strafing, else face movement direction
       if (this.action === 'idle') {
         if (lockTarget && lockTarget.alive) {
           const dx = lockTarget.position.x - this.position.x;
@@ -600,7 +526,7 @@ export class BattleMagePlayer {
       }
     }
 
-    // Vertical physics (jump & gravity)
+    // Vertical physics
     this.velocity.y -= 26.5 * dt;
     this.position.addScaledVector(this.velocity, dt);
     resolveHorizontalCollision(this.position, this.radius, colliders);
@@ -614,119 +540,60 @@ export class BattleMagePlayer {
       this.grounded = false;
     }
 
-    // Update rig visuals & procedural animation
+    // Apply transform & update skeletal animation
     this.root.position.copy(this.position);
     this.root.rotation.y = this.yaw;
-    this.animateRig(dt, elapsed, lockTarget);
-  }
 
-  private animateRig(dt: number, elapsed: number, lockTarget: DamageableTarget | null): void {
     const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
-    const speedNorm = Math.min(1, horizSpeed / 8.4);
+    if (this.dead) {
+      if (this.gltfGroup) {
+        this.gltfGroup.rotation.x = THREE.MathUtils.lerp(this.gltfGroup.rotation.x, -Math.PI * 0.48, dt * 6);
+      }
+    } else if (this.action === 'idle') {
+      if (this.gltfGroup) this.gltfGroup.rotation.x = THREE.MathUtils.lerp(this.gltfGroup.rotation.x, 0, dt * 8);
+      if (!this.grounded) {
+        this.playAnim('Jump', 0.12);
+      } else if (horizSpeed > 0.8) {
+        this.playAnim('Run', 0.14, false, Math.max(0.85, Math.min(1.25, horizSpeed / 7.2)));
+      } else {
+        this.playAnim('Idle', 0.18, false, 1.0);
+      }
+    }
 
-    // Floating spinning staff crystal
-    this.staffCrystal.rotation.y = elapsed * 2.5;
-    this.staffCrystal.position.y = 1.75 + Math.sin(elapsed * 4) * 0.05;
-    this.staffLight.intensity = 4.0 + Math.sin(elapsed * 5) * 0.8 + (this.action === 'cast_rune' ? 10 : 0);
+    if (this.mixer) {
+      this.mixer.update(dt);
+    }
 
-    // Hurt flash tint
-    for (const m of this.robeMaterials) {
+    // Subtle blade light pulse (rich cyan without washing out skin)
+    this.bladeLight.intensity = (this.action === 'slash' ? 5.5 : 1.2) + Math.sin(elapsed * 5) * 0.25;
+
+    // Floating left-hand rune circle VFX when casting spells
+    const isCasting = this.action === 'cast_dart' || this.action === 'cast_rune';
+    const targetAlpha = isCasting ? 0.92 : 0.0;
+    this.castRuneMat.opacity = THREE.MathUtils.lerp(this.castRuneMat.opacity, targetAlpha, Math.min(1, dt * 16));
+    if (this.castRuneMat.opacity > 0.02) {
+      this.castRuneMesh.rotation.z = elapsed * 4.2;
+      const scale = this.action === 'cast_rune' ? 1.35 + Math.sin(elapsed * 18) * 0.1 : 0.85;
+      this.castRuneMesh.scale.setScalar(scale);
+      this.castRuneMesh.position.set(
+        -0.42,
+        this.action === 'cast_rune' ? 1.72 : 1.32,
+        -0.78,
+      );
+    }
+
+    // Hurt flash feedback on model materials (preserving emission colors on sword/flask)
+    for (const m of this.modelMaterials) {
+      if (m.name === 'Mat_ArcaneBlade' || m.name === 'Mat_ArcaneBladeCore' || m.name === 'Mat_Potion' || m.name === 'Mat_PotionGold' || m.name === 'Mat_BroochGem') {
+        continue;
+      }
       if (this.hurtFlash > 0) {
         m.emissive.set('#ff3355');
-        m.emissiveIntensity = this.hurtFlash * 3.5;
+        m.emissiveIntensity = this.hurtFlash * 2.8;
       } else {
         m.emissive.set('#000000');
         m.emissiveIntensity = 0;
       }
-    }
-
-    // Reset default pose softly
-    this.bodyPivot.rotation.x = THREE.MathUtils.lerp(this.bodyPivot.rotation.x, -speedNorm * 0.14, dt * 12);
-    this.bodyPivot.rotation.z = THREE.MathUtils.lerp(this.bodyPivot.rotation.z, 0, dt * 12);
-    this.bodyPivot.position.y = THREE.MathUtils.lerp(this.bodyPivot.position.y, 0, dt * 12);
-
-    if (this.dead) {
-      this.bodyPivot.rotation.x = THREE.MathUtils.lerp(this.bodyPivot.rotation.x, -Math.PI * 0.48, dt * 6);
-      this.bodyPivot.position.y = THREE.MathUtils.lerp(this.bodyPivot.position.y, 0.25, dt * 6);
-      return;
-    }
-
-    // Leg & arm run cycle
-    if (this.grounded && speedNorm > 0.08 && this.action !== 'dodge') {
-      this.runCycle += dt * (7.5 + speedNorm * 5.5);
-      const swing = Math.sin(this.runCycle) * 0.65 * speedNorm;
-      this.leftLeg.rotation.x = swing;
-      this.rightLeg.rotation.x = -swing;
-      this.bodyPivot.position.y = Math.abs(Math.cos(this.runCycle)) * 0.07 * speedNorm;
-    } else if (!this.grounded) {
-      this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, 0.35, dt * 10);
-      this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, -0.25, dt * 10);
-    } else {
-      this.leftLeg.rotation.x = THREE.MathUtils.lerp(this.leftLeg.rotation.x, 0, dt * 12);
-      this.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rightLeg.rotation.x, 0, dt * 12);
-    }
-
-    // Action-specific poses
-    if (this.action === 'dodge') {
-      const t = this.actionTimer / Math.max(0.01, this.actionDuration);
-      this.bodyPivot.rotation.x = -t * Math.PI * 2;
-      this.bodyPivot.position.y = Math.sin(t * Math.PI) * 0.35;
-      this.leftArm.rotation.x = 0.8;
-      this.rightArm.rotation.x = 0.8;
-    } else if (this.action === 'slash') {
-      const t = this.actionTimer / Math.max(0.01, this.actionDuration);
-      // Conjured blade blooms brightly during swing
-      const bladeAlpha = Math.sin(t * Math.PI);
-      this.bladeMat.opacity = Math.min(1, bladeAlpha * 1.4);
-      this.arcaneBlade.scale.setScalar(0.85 + bladeAlpha * 0.25);
-
-      if (this.comboStep === 0) {
-        this.leftArm.rotation.set(-1.35 + t * 0.5, -0.9 + t * 2.2, 0.35);
-      } else if (this.comboStep === 1) {
-        this.leftArm.rotation.set(-1.25 + t * 0.4, 1.15 - t * 2.35, -0.35);
-      } else {
-        this.leftArm.rotation.set(-2.5 + t * 2.35, 0, 0);
-        this.bodyPivot.rotation.x = -0.28 + t * 0.55;
-      }
-      this.rightArm.rotation.set(0.35, 0, -0.25);
-    } else if (this.action === 'cast_dart') {
-      this.rightArm.rotation.set(-1.55, 0, 0);
-      this.leftArm.rotation.set(0.35, 0, 0.15);
-    } else if (this.action === 'cast_rune') {
-      const t = this.actionTimer / Math.max(0.01, this.actionDuration);
-      const lift = t < 0.6 ? THREE.MathUtils.lerp(0, -2.2, t / 0.6) : THREE.MathUtils.lerp(-2.2, -0.7, (t - 0.6) / 0.4);
-      this.rightArm.rotation.set(lift, 0, -0.15);
-      this.leftArm.rotation.set(-0.9, 0.3, 0.25);
-    } else {
-      // Idle/run arms + subtle breath
-      const swing = this.grounded ? Math.sin(this.runCycle) * 0.42 * speedNorm : 0;
-      this.leftArm.rotation.set(
-        THREE.MathUtils.lerp(this.leftArm.rotation.x, -swing * 0.7, dt * 10),
-        THREE.MathUtils.lerp(this.leftArm.rotation.y, 0, dt * 10),
-        THREE.MathUtils.lerp(this.leftArm.rotation.z, 0.18, dt * 10),
-      );
-      this.rightArm.rotation.set(
-        THREE.MathUtils.lerp(this.rightArm.rotation.x, -0.32 + swing * 0.5, dt * 10),
-        THREE.MathUtils.lerp(this.rightArm.rotation.y, 0, dt * 10),
-        THREE.MathUtils.lerp(this.rightArm.rotation.z, -0.16, dt * 10),
-      );
-      this.bladeMat.opacity = THREE.MathUtils.lerp(this.bladeMat.opacity, 0, dt * 12);
-      if (this.bladeMat.opacity < 0.02) this.arcaneBlade.scale.setScalar(0.01);
-    }
-
-    // Head look-at locked target slightly for living feel
-    if (lockTarget && lockTarget.alive) {
-      this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, -0.08, dt * 8);
-    } else {
-      this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, Math.sin(elapsed * 2) * 0.02, dt * 8);
-    }
-
-    // Segmented cape billowing animation
-    const targetCape = 0.16 + speedNorm * 0.85 + (!this.grounded ? 0.35 : 0);
-    this.capeSway = THREE.MathUtils.lerp(this.capeSway, targetCape, dt * 8);
-    for (let i = 0; i < this.capeSegments.length; i++) {
-      const wave = Math.sin(elapsed * (5.2 + speedNorm * 5) - i * 0.85) * (0.06 + speedNorm * 0.08);
-      this.capeSegments[i].rotation.x = (i === 0 ? this.capeSway : 0.08 + speedNorm * 0.14) + wave;
     }
   }
 

@@ -25,71 +25,53 @@ function configureTexture(canvas: HTMLCanvasElement, repeatX = 1, repeatY = 1): 
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
-  tex.anisotropy = 4;
+  // Crisp PS1/PS2/3DS pixel-art filtering matching ref/Designer (1).png
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
   tex.needsUpdate = true;
   return tex;
 }
 
 /**
  * Lush sunlit mossy grass inspired by Ocarina of Time 3D (Kokiri Forest / Hyrule Field).
- * Vibrant emerald & warm olive brushstrokes with subtle golden sunlight speckles.
+ * Vibrant emerald & warm olive brushstrokes in crisp pixel-art resolution.
  */
 export function createGrassTexture(repeatX = 16, repeatY = 16): THREE.CanvasTexture {
-  const size = 512;
+  const size = 128;
   const { canvas, ctx } = makeCanvas(size);
   const rand = mulberry32(101);
 
-  // Bright base wash
   ctx.fillStyle = '#4e8f3a';
   ctx.fillRect(0, 0, size, size);
 
-  // Broad painterly sunlit/shaded patches (wrapped seamlessly)
   const patchColors = ['#5fa640', '#3f7831', '#6cb346', '#4a8538', '#79bf4c'];
-  for (let i = 0; i < 160; i++) {
-    const x = rand() * size;
-    const y = rand() * size;
-    const rx = 24 + rand() * 58;
-    const ry = 18 + rand() * 44;
+  for (let i = 0; i < 65; i++) {
+    const x = Math.floor(rand() * size);
+    const y = Math.floor(rand() * size);
+    const rx = 6 + Math.floor(rand() * 14);
+    const ry = 5 + Math.floor(rand() * 11);
     const color = patchColors[Math.floor(rand() * patchColors.length)];
     ctx.fillStyle = color;
-    ctx.globalAlpha = 0.28 + rand() * 0.25;
-    for (const ox of [-size, 0, size]) {
-      for (const oy of [-size, 0, size]) {
-        if (x + ox + rx < 0 || x + ox - rx > size || y + oy + ry < 0 || y + oy - ry > size) continue;
-        ctx.beginPath();
-        ctx.ellipse(x + ox, y + oy, rx, ry, rand() * Math.PI, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
+    ctx.globalAlpha = 0.55;
+    ctx.fillRect(x, y, rx, ry);
   }
 
-  // Stylized grass blade brushstrokes
   const bladeColors = ['#2f6124', '#3f7d2f', '#66b43e', '#84cc50', '#97d95c', '#509438'];
-  for (let i = 0; i < 2400; i++) {
-    const x = rand() * size;
-    const y = rand() * size;
-    const h = 8 + rand() * 18;
-    const tilt = (rand() - 0.5) * 10;
-    ctx.strokeStyle = bladeColors[Math.floor(rand() * bladeColors.length)];
-    ctx.globalAlpha = 0.35 + rand() * 0.45;
-    ctx.lineWidth = 1.6 + rand() * 2.2;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(x + tilt * 0.5, y - h * 0.5, x + tilt, y - h);
-    ctx.stroke();
+  for (let i = 0; i < 420; i++) {
+    const x = Math.floor(rand() * size);
+    const y = Math.floor(rand() * size);
+    const h = 3 + Math.floor(rand() * 5);
+    ctx.fillStyle = bladeColors[Math.floor(rand() * bladeColors.length)];
+    ctx.globalAlpha = 0.85;
+    ctx.fillRect(x, y, 2, h);
   }
 
-  // Tiny wildflower / sunlit dew accents
-  const petalColors = ['#fff5b8', '#ffffff', '#ffe066', '#9ce8ff'];
-  for (let i = 0; i < 42; i++) {
-    const x = rand() * size;
-    const y = rand() * size;
+  const petalColors = ['#fff5b8', '#ffe066', '#9ce8ff'];
+  for (let i = 0; i < 18; i++) {
     ctx.fillStyle = petalColors[Math.floor(rand() * petalColors.length)];
-    ctx.globalAlpha = 0.65;
-    ctx.beginPath();
-    ctx.arc(x, y, 1.8 + rand() * 1.8, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.globalAlpha = 0.9;
+    ctx.fillRect(Math.floor(rand() * size), Math.floor(rand() * size), 2, 2);
   }
 
   ctx.globalAlpha = 1;
@@ -97,15 +79,14 @@ export function createGrassTexture(repeatX = 16, repeatY = 16): THREE.CanvasText
 }
 
 /**
- * Hand-painted warm sandstone/limestone ruin blocks with mossy seams.
+ * Hand-painted pixel-art sandstone/limestone ruin blocks with mossy seams.
  */
 export function createStoneTexture(repeatX = 2, repeatY = 2): THREE.CanvasTexture {
-  const size = 512;
+  const size = 128;
   const { canvas, ctx } = makeCanvas(size);
   const rand = mulberry32(202);
 
-  // Dark mossy mortar base
-  ctx.fillStyle = '#4f5a47';
+  ctx.fillStyle = '#475441';
   ctx.fillRect(0, 0, size, size);
 
   const rows = 4;
@@ -118,62 +99,34 @@ export function createStoneTexture(repeatX = 2, repeatY = 2): THREE.CanvasTextur
     const colW = size / cols;
 
     for (let c = -1; c <= cols; c++) {
-      const bx = c * colW + offset + 5;
-      const by = r * rowH + 5;
-      const bw = colW - 10;
-      const bh = rowH - 10;
+      const bx = Math.floor(c * colW + offset + 2);
+      const by = Math.floor(r * rowH + 2);
+      const bw = Math.floor(colW - 4);
+      const bh = Math.floor(rowH - 4);
 
-      const base = stonePalette[Math.floor(rand() * stonePalette.length)];
-      const grad = ctx.createLinearGradient(bx, by, bx, by + bh);
-      grad.addColorStop(0, '#ded4bc');
-      grad.addColorStop(0.2, base);
-      grad.addColorStop(0.85, base);
-      grad.addColorStop(1, '#8c816a');
+      ctx.fillStyle = stonePalette[Math.floor(rand() * stonePalette.length)];
+      ctx.fillRect(bx, by, bw, bh);
 
-      ctx.fillStyle = grad;
-      roundRect(ctx, bx, by, bw, bh, 12);
-      ctx.fill();
+      // Top/left crisp bevel highlight
+      ctx.fillStyle = '#e5dcc5';
+      ctx.fillRect(bx, by, bw, 3);
+      ctx.fillRect(bx, by, 3, bh);
+      // Bottom/right shade
+      ctx.fillStyle = '#877c66';
+      ctx.fillRect(bx, by + bh - 3, bw, 3);
+      ctx.fillRect(bx + bw - 3, by, 3, bh);
 
-      // Painted bevel highlight
-      ctx.strokeStyle = 'rgba(255, 248, 224, 0.45)';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(bx + 10, by + bh - 12);
-      ctx.lineTo(bx + 10, by + 10);
-      ctx.lineTo(bx + bw - 12, by + 10);
-      ctx.stroke();
-
-      // Painterly surface blotches
-      for (let s = 0; s < 14; s++) {
-        ctx.fillStyle = rand() > 0.5 ? 'rgba(255,248,220,0.14)' : 'rgba(90,82,66,0.16)';
-        ctx.beginPath();
-        ctx.ellipse(
-          bx + 12 + rand() * (bw - 24),
-          by + 12 + rand() * (bh - 24),
-          10 + rand() * 24,
-          6 + rand() * 14,
-          rand() * Math.PI,
-          0,
-          Math.PI * 2,
-        );
-        ctx.fill();
+      // Subtle pixel speckles
+      for (let s = 0; s < 10; s++) {
+        ctx.fillStyle = rand() > 0.5 ? '#dad0b6' : '#968b72';
+        ctx.fillRect(bx + 4 + Math.floor(rand() * (bw - 8)), by + 4 + Math.floor(rand() * (bh - 8)), 3, 3);
       }
 
-      // Moss creeping from bottom/corners
+      // Moss pixels along bottom
       if (rand() > 0.35) {
-        ctx.fillStyle = 'rgba(78, 134, 52, 0.55)';
-        for (let m = 0; m < 6; m++) {
-          ctx.beginPath();
-          ctx.ellipse(
-            bx + rand() * bw,
-            by + bh - 4 + rand() * 8,
-            8 + rand() * 18,
-            5 + rand() * 10,
-            0,
-            0,
-            Math.PI * 2,
-          );
-          ctx.fill();
+        ctx.fillStyle = '#4e8a35';
+        for (let m = 0; m < 5; m++) {
+          ctx.fillRect(bx + Math.floor(rand() * (bw - 6)), by + bh - 4, 5, 4);
         }
       }
     }
@@ -183,10 +136,10 @@ export function createStoneTexture(repeatX = 2, repeatY = 2): THREE.CanvasTextur
 }
 
 /**
- * Rich warm tree bark with vertical hand-painted brushstrokes.
+ * Pixel-art warm tree bark with vertical grain.
  */
 export function createBarkTexture(repeatX = 1, repeatY = 2): THREE.CanvasTexture {
-  const size = 256;
+  const size = 128;
   const { canvas, ctx } = makeCanvas(size);
   const rand = mulberry32(303);
 
@@ -194,43 +147,24 @@ export function createBarkTexture(repeatX = 1, repeatY = 2): THREE.CanvasTexture
   ctx.fillRect(0, 0, size, size);
 
   const tones = ['#523522', '#7e5638', '#8d6241', '#5f3f29', '#4a2f1d'];
-  for (let i = 0; i < 240; i++) {
-    const x = rand() * size;
-    const y = rand() * size;
-    const w = 4 + rand() * 12;
-    const h = 30 + rand() * 80;
+  for (let i = 0; i < 110; i++) {
     ctx.fillStyle = tones[Math.floor(rand() * tones.length)];
-    ctx.globalAlpha = 0.45 + rand() * 0.4;
-    ctx.beginPath();
-    ctx.ellipse(x, y, w * 0.5, h * 0.5, (rand() - 0.5) * 0.12, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(Math.floor(rand() * size), Math.floor(rand() * size), 4 + Math.floor(rand() * 4), 14 + Math.floor(rand() * 24));
   }
 
-  // Warm sunlit highlights on bark ridges
-  ctx.fillStyle = '#a67a50';
-  ctx.globalAlpha = 0.25;
-  for (let i = 0; i < 55; i++) {
-    ctx.fillRect(rand() * size, rand() * size, 2 + rand() * 3, 18 + rand() * 45);
-  }
-
-  // Occasional moss patches
   ctx.fillStyle = '#538a3b';
-  ctx.globalAlpha = 0.35;
-  for (let i = 0; i < 16; i++) {
-    ctx.beginPath();
-    ctx.ellipse(rand() * size, rand() * size, 12 + rand() * 18, 8 + rand() * 14, 0, 0, Math.PI * 2);
-    ctx.fill();
+  for (let i = 0; i < 10; i++) {
+    ctx.fillRect(Math.floor(rand() * size), Math.floor(rand() * size), 8, 6);
   }
 
-  ctx.globalAlpha = 1;
   return configureTexture(canvas, repeatX, repeatY);
 }
 
 /**
- * Bright sunlit stylized leaf canopy texture.
+ * Crisp pixel-art sunlit leaf canopy texture.
  */
 export function createFoliageTexture(repeatX = 2, repeatY = 2): THREE.CanvasTexture {
-  const size = 256;
+  const size = 128;
   const { canvas, ctx } = makeCanvas(size);
   const rand = mulberry32(404);
 
@@ -238,28 +172,19 @@ export function createFoliageTexture(repeatX = 2, repeatY = 2): THREE.CanvasText
   ctx.fillRect(0, 0, size, size);
 
   const leafColors = ['#205e24', '#318234', '#48a63c', '#6bc445', '#82d653', '#2a702d'];
-  for (let i = 0; i < 520; i++) {
-    const x = rand() * size;
-    const y = rand() * size;
-    const rx = 8 + rand() * 14;
-    const ry = 5 + rand() * 10;
-    const angle = rand() * Math.PI;
+  for (let i = 0; i < 220; i++) {
     ctx.fillStyle = leafColors[Math.floor(rand() * leafColors.length)];
-    ctx.globalAlpha = 0.72 + rand() * 0.25;
-    ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(Math.floor(rand() * size), Math.floor(rand() * size), 6 + Math.floor(rand() * 6), 5 + Math.floor(rand() * 5));
   }
 
-  ctx.globalAlpha = 1;
   return configureTexture(canvas, repeatX, repeatY);
 }
 
 /**
- * Warm sandy dirt & cobblestone path texture.
+ * Pixel-art warm sandy dirt & cobblestone path texture.
  */
 export function createPathTexture(repeatX = 1, repeatY = 1): THREE.CanvasTexture {
-  const size = 256;
+  const size = 128;
   const { canvas, ctx } = makeCanvas(size);
   const rand = mulberry32(505);
 
@@ -267,31 +192,22 @@ export function createPathTexture(repeatX = 1, repeatY = 1): THREE.CanvasTexture
   ctx.fillRect(0, 0, size, size);
 
   const tones = ['#c8ab7b', '#a88a5d', '#d4bb8e', '#9c7e54'];
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 70; i++) {
     ctx.fillStyle = tones[Math.floor(rand() * tones.length)];
-    ctx.globalAlpha = 0.35;
-    ctx.beginPath();
-    ctx.ellipse(rand() * size, rand() * size, 12 + rand() * 28, 10 + rand() * 22, rand() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(Math.floor(rand() * size), Math.floor(rand() * size), 8 + Math.floor(rand() * 10), 6 + Math.floor(rand() * 8));
   }
 
-  // Painted cobblestones
-  for (let i = 0; i < 38; i++) {
-    const x = rand() * size;
-    const y = rand() * size;
-    const rx = 10 + rand() * 14;
-    const ry = 7 + rand() * 11;
+  for (let i = 0; i < 24; i++) {
+    const x = Math.floor(rand() * (size - 16));
+    const y = Math.floor(rand() * (size - 12));
+    const w = 10 + Math.floor(rand() * 8);
+    const h = 7 + Math.floor(rand() * 6);
+    ctx.fillStyle = '#8b7958';
+    ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
     ctx.fillStyle = rand() > 0.4 ? '#cfc1a3' : '#b7a98a';
-    ctx.globalAlpha = 0.75;
-    ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, rand() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(70, 58, 40, 0.35)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    ctx.fillRect(x, y, w, h);
   }
 
-  ctx.globalAlpha = 1;
   return configureTexture(canvas, repeatX, repeatY);
 }
 
@@ -410,23 +326,4 @@ export function createRuneCircleTexture(primary = '#4cf0ff', accent = '#ffd966')
   return tex;
 }
 
-function roundRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-): void {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
+

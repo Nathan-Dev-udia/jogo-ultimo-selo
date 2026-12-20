@@ -27,13 +27,13 @@ npm run build
 | Ação | Tecla / Mouse |
 | --- | --- |
 | Mover | `W` `A` `S` `D` |
-| Câmera | Mouse (ou **Setas**) |
+| Câmera | Arrastar **Botão Direito / Meio** (ou **Setas**) |
 | Pular | `Espaço` |
 | Esquiva / Rolamento (*i-frames*) | `Shift` |
-| **Lâmina Arcana** (combo de 3 golpes, recupera Mana!) | `Botão Esquerdo` ou `J` |
-| **Dardo de Cristal** (projétil teleguiado) | `Botão Direito` ou `K` |
-| **Selo Rúnico** (explosão / Pilar Arcano em área) | `Q` ou `L` |
-| **Z-Targeting (Lock-On)** | `Tab` ou `Botão do Meio` |
+| **Lâmina Arcana** (combo de 3 golpes, recupera Mana!) | `Botão Esquerdo`, `J` ou `1` |
+| **Dardo de Cristal** (projétil teleguiado) | `Clique Botão Direito`, `K` ou `2` |
+| **Selo Rúnico** (explosão / Pilar Arcano em área) | `Q`, `L` ou `3` |
+| **Z-Targeting (Lock-On)** | `Tab` ou `Clique Botão do Meio` |
 | Interagir (Altar / Baú Antigo) | `E` |
 | Renascer no Altar | `R` |
 | Mostrar/esconder controles | `H` |
@@ -70,3 +70,7 @@ npm run build
 - `src/game/hud.ts` + `src/styles/hud.css` — Interface de fantasia inspirada no *OoT 3D*
 - `src/game/audio.ts` — Efeitos sonoros sintetizados
 - `src/game/assetLoader.ts` — Carregador `.glb` e extrator de marcadores do Blender
+
+## ideias
+
+- Caminho da espada e do grimório

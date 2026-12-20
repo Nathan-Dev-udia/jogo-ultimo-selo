@@ -8,13 +8,23 @@ import { CrystalSentinel, GuardianBoss, type EnemyEntity } from './game/enemy';
 import { GameCamera } from './game/camera';
 import { GameHUD } from './game/hud';
 
+const stage = document.getElementById('game-stage') as HTMLElement;
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const hudRoot = document.getElementById('hud-root') as HTMLElement;
 
-// Renderer configured for crisp vibrant OoT 3D color grading
+function getStageSize(): { width: number; height: number } {
+  return {
+    width: Math.max(1, stage.clientWidth || 960),
+    height: Math.max(1, stage.clientHeight || 540),
+  };
+}
+
+const initialSize = getStageSize();
+
+// Renderer configured for crisp vibrant OoT 3D color grading inside the windowed stage
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setSize(initialSize.width, initialSize.height, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -23,7 +33,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 const sfx = new SoundFX();
-const gameCamera = new GameCamera(window.innerWidth / window.innerHeight);
+const gameCamera = new GameCamera(initialSize.width / initialSize.height);
 const world = buildWorld(scene);
 
 // Shared mutable handles filled right after creation
@@ -71,7 +81,6 @@ const enemyCallbacks = {
       if (!victoryDismissed) {
         victoryShown = true;
         hud.showVictory(true);
-        exitPointerLockSafe();
       }
     } else {
       player.essences += 2;
@@ -93,18 +102,16 @@ enemies.push(
   new CrystalSentinel('sentinel_chest', new THREE.Vector3(23.5, 0, -0.5), scene, spells, enemyCallbacks),
 );
 
-function exitPointerLockSafe(): void {
-  if (document.pointerLockElement === canvas) {
-    document.exitPointerLock?.();
-  }
-}
-
-function requestPointerLockSafe(): void {
-  try {
-    canvas.requestPointerLock?.();
-  } catch {
-    // Fallback arrow-key look still works
-  }
+function startGame(): void {
+  if (gameStarted) return;
+  sfx.unlock();
+  sfx.playLockOn();
+  gameStarted = true;
+  gameCamera.yaw = 0;
+  gameCamera.pitch = 0.24;
+  hud.hideStart();
+  hud.showToast('Use WASD para andar • Arraste o Botão Dir. ou Setas para girar a câmera', 3.8);
+  stage.focus({ preventScroll: true });
 }
 
 function respawnAtAltar(): void {
@@ -114,8 +121,9 @@ function respawnAtAltar(): void {
   player.resetAtSpawn(world.spawnPoint);
   boss.reset();
   lockTarget = null;
+  gameCamera.yaw = 0;
   hud.showToast('Você renasceu no Altar Rúnico.', 2.5);
-  requestPointerLockSafe();
+  stage.focus({ preventScroll: true });
 }
 
 function restartAll(): void {
@@ -128,17 +136,12 @@ function restartAll(): void {
   player.resetAtSpawn(world.spawnPoint);
   for (const e of enemies) e.reset();
   lockTarget = null;
-  requestPointerLockSafe();
+  gameCamera.yaw = 0;
+  stage.focus({ preventScroll: true });
 }
 
 hud = new GameHUD(hudRoot, {
-  onPlay: () => {
-    sfx.unlock();
-    gameStarted = true;
-    hud.hideStart();
-    hud.showToast('Explore as ruínas • Tab trava mira • Q conjura Selo Rúnico', 3.6);
-    requestPointerLockSafe();
-  },
+  onPlay: () => startGame(),
   onRespawn: () => {
     sfx.unlock();
     respawnAtAltar();
@@ -148,7 +151,7 @@ hud = new GameHUD(hudRoot, {
     victoryShown = false;
     victoryDismissed = true;
     hud.showVictory(false);
-    requestPointerLockSafe();
+    stage.focus({ preventScroll: true });
   },
   onRestartAll: () => {
     sfx.unlock();
@@ -194,14 +197,18 @@ window.addEventListener('keydown', (e) => {
   }
   keys.add(code);
 
-  if (!gameStarted) return;
+  if (!gameStarted) {
+    if (code === 'Enter' || code === 'Space') startGame();
+    return;
+  }
+
   sfx.unlock();
 
   if (code === 'Space') player.tryJump();
   else if (code === 'ShiftLeft' || code === 'ShiftRight') player.tryDodge(computeMoveDir());
-  else if (code === 'KeyJ') player.tryArcaneSlash(lockTarget);
-  else if (code === 'KeyK') player.tryCrystalDart(lockTarget, gameCamera.getForward3D());
-  else if (code === 'KeyQ' || code === 'KeyL') player.tryRuneSeal(lockTarget);
+  else if (code === 'KeyJ' || code === 'Digit1') player.tryArcaneSlash(lockTarget);
+  else if (code === 'KeyK' || code === 'Digit2') player.tryCrystalDart(lockTarget, gameCamera.getForward3D());
+  else if (code === 'KeyQ' || code === 'KeyL' || code === 'Digit3') player.tryRuneSeal(lockTarget);
   else if (code === 'Tab') toggleLockOn();
   else if (code === 'KeyE') tryInteract();
   else if (code === 'KeyR' && !victoryShown) respawnAtAltar();
@@ -213,35 +220,82 @@ window.addEventListener('keyup', (e) => {
   keys.delete(e.code);
 });
 
+// Visible-mouse controls (no pointer lock!)
+// - Left Click: Lâmina Arcana melee combo
+// - Right Click (tap): Dardo de Cristal | Right Click (drag): orbit camera
+// - Middle Click (tap): Toggle Z-Target Lock-On | Middle Click (drag): orbit camera
+let dragButton: number | null = null;
+let dragLastX = 0;
+let dragLastY = 0;
+let dragMoved = 0;
+
 canvas.addEventListener('mousedown', (e) => {
   if (!gameStarted || defeatShown || victoryShown) return;
   sfx.unlock();
-  if (document.pointerLockElement !== canvas) {
-    requestPointerLockSafe();
-  }
+  stage.focus({ preventScroll: true });
+
   if (e.button === 0) {
     player.tryArcaneSlash(lockTarget);
-  } else if (e.button === 2) {
-    player.tryCrystalDart(lockTarget, gameCamera.getForward3D());
-  } else if (e.button === 1) {
+  } else if (e.button === 1 || e.button === 2) {
     e.preventDefault();
-    toggleLockOn();
+    dragButton = e.button;
+    dragLastX = e.clientX;
+    dragLastY = e.clientY;
+    dragMoved = 0;
+    canvas.classList.add('dragging');
+  }
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (dragButton === null || !gameStarted || lockTarget) return;
+  const dx = e.clientX - dragLastX;
+  const dy = e.clientY - dragLastY;
+  dragLastX = e.clientX;
+  dragLastY = e.clientY;
+  dragMoved += Math.abs(dx) + Math.abs(dy);
+  gameCamera.addLookInput(dx * 2.2, dy * 2.0);
+});
+
+window.addEventListener('mouseup', () => {
+  if (dragButton === null) return;
+  const btn = dragButton;
+  const moved = dragMoved;
+  dragButton = null;
+  canvas.classList.remove('dragging');
+
+  if (!gameStarted || defeatShown || victoryShown) return;
+  if (moved < 6) {
+    if (btn === 2) {
+      player.tryCrystalDart(lockTarget, gameCamera.getForward3D());
+    } else if (btn === 1) {
+      toggleLockOn();
+    }
   }
 });
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-window.addEventListener('mousemove', (e) => {
-  if (!gameStarted || lockTarget || document.pointerLockElement !== canvas) return;
-  gameCamera.addLookInput(e.movementX, e.movementY);
-});
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    if (!gameStarted) return;
+    e.preventDefault();
+    gameCamera.addZoom(e.deltaY);
+  },
+  { passive: false },
+);
 
-window.addEventListener('resize', () => {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  renderer.setSize(w, h);
-  gameCamera.resize(w / h);
-});
+function handleResize(): void {
+  const { width, height } = getStageSize();
+  renderer.setSize(width, height, false);
+  gameCamera.resize(width / height);
+}
+
+window.addEventListener('resize', handleResize);
+if (typeof ResizeObserver !== 'undefined') {
+  const ro = new ResizeObserver(() => handleResize());
+  ro.observe(stage);
+}
 
 function computeMoveDir(): THREE.Vector3 {
   const forward = gameCamera.getForwardXZ();
@@ -265,7 +319,7 @@ function animate(now: number): void {
   const rawDt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
 
-  // Arrow-key camera look fallback when pointer is unlocked
+  // Arrow-key camera look works at any time when unlocked
   if (gameStarted && !lockTarget) {
     const turnSpeed = 2.1;
     if (keys.has('ArrowLeft')) gameCamera.yaw += turnSpeed * rawDt;
@@ -274,13 +328,13 @@ function animate(now: number): void {
     if (keys.has('ArrowDown')) gameCamera.pitch = Math.min(0.92, gameCamera.pitch + 1.1 * rawDt);
   }
 
-  // Gentle cinematic camera orbit on the title screen
+  // Gentle scenic camera orbit on the title screen
   if (!gameStarted) {
     elapsed += rawDt;
     world.update(rawDt, elapsed);
-    const orbit = Math.sin(elapsed * 0.22) * 0.25;
-    gameCamera.camera.position.set(Math.sin(orbit) * 14, 5.2, 26.5);
-    gameCamera.camera.lookAt(0, 2.5, -2);
+    const orbit = Math.sin(elapsed * 0.22) * 0.35;
+    gameCamera.camera.position.set(Math.sin(orbit) * 16, 6.2, 27.5);
+    gameCamera.camera.lookAt(0, 2.2, -3);
     renderer.render(scene, gameCamera.camera);
     return;
   }
@@ -317,7 +371,6 @@ function animate(now: number): void {
   if (player.dead && !defeatShown) {
     defeatShown = true;
     hud.showDefeat(true);
-    exitPointerLockSafe();
   }
 
   // Nearest interactable prompt
@@ -335,8 +388,9 @@ function animate(now: number): void {
   }
   hud.setPrompt(nearestInteractable ? nearestInteractable.label : null);
 
-  // Update camera & HUD
-  const reticle = gameCamera.update(rawDt, player.position, lockTarget, window.innerWidth, window.innerHeight);
+  // Update camera & HUD scoped to the windowed stage size
+  const { width, height } = getStageSize();
+  const reticle = gameCamera.update(rawDt, player.position, lockTarget, width, height);
   hud.update(
     rawDt,
     player.getHudSnapshot(),

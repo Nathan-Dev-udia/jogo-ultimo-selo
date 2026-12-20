@@ -11,8 +11,8 @@ export interface LockReticleScreenPos {
 export class GameCamera {
   public readonly camera: THREE.PerspectiveCamera;
   public yaw = 0; // Radians, 0 looks toward -Z
-  public pitch = 0.26;
-  private distance = 8.4;
+  public pitch = 0.24;
+  private distance = 6.4;
 
   private readonly currentPos = new THREE.Vector3(0, 5, 25);
   private readonly currentLook = new THREE.Vector3(0, 1.8, 16);
@@ -27,6 +27,10 @@ export class GameCamera {
   public addLookInput(dx: number, dy: number): void {
     this.yaw -= dx * 0.0028;
     this.pitch = THREE.MathUtils.clamp(this.pitch + dy * 0.0024, 0.06, 0.92);
+  }
+
+  public addZoom(delta: number): void {
+    this.distance = THREE.MathUtils.clamp(this.distance + delta * 0.0045, 3.8, 11.5);
   }
 
   public addShake(intensity: number): void {

@@ -40,7 +40,7 @@ export interface WorldHandles {
 export const WORLD_PLAYABLE_RADIUS = 42;
 export const ARENA_CENTER = new THREE.Vector3(0, 0, -14);
 export const ARENA_RADIUS = 13.5;
-export const SPAWN_POINT = new THREE.Vector3(0, 0, 17);
+export const SPAWN_POINT = new THREE.Vector3(0, 0, 15.2);
 export const ALTAR_POSITION = new THREE.Vector3(0, 0, 21.5);
 export const CHEST_POSITION = new THREE.Vector3(24.5, 0, 3.5);
 
@@ -224,8 +224,8 @@ export function buildWorld(scene: THREE.Scene): WorldHandles {
   // Clean sunlit atmospheric haze (never murky gray!)
   scene.fog = new THREE.FogExp2('#bfe2ff', 0.0095);
 
-  // Hemisphere fill: azure sky above, sunlit mossy green bounce below
-  const hemi = new THREE.HemisphereLight('#8fd3ff', '#4b7a38', 0.95);
+  // Hemisphere fill: azure sky above, warm earthy ground bounce (keeps skin natural!)
+  const hemi = new THREE.HemisphereLight('#9bd6ff', '#8a7d65', 1.05);
   scene.add(hemi);
 
   // Primary golden sunlight

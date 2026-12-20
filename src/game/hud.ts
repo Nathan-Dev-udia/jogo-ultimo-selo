@@ -12,8 +12,8 @@ export class GameHUD {
   private readonly root: HTMLElement;
   private readonly container: HTMLDivElement;
 
-  private readonly hpFill: HTMLDivElement;
-  private readonly hpText: HTMLSpanElement;
+  private readonly heartsRow: HTMLDivElement;
+  private readonly heartEls: HTMLSpanElement[] = [];
   private readonly manaFill: HTMLDivElement;
   private readonly manaText: HTMLSpanElement;
   private readonly stamFill: HTMLDivElement;
@@ -61,9 +61,12 @@ export class GameHUD {
       <div class="lock-reticle"><div class="lock-diamond"></div></div>
 
       <div class="player-status">
-        <div class="bar-frame">
-          <div class="bar-fill hp"></div>
-          <div class="bar-text"><span>VIDA</span><span class="hp-val">100/100</span></div>
+        <div class="hearts-row" aria-label="Vida">
+          <span class="heart full">❤</span>
+          <span class="heart full">❤</span>
+          <span class="heart full">❤</span>
+          <span class="heart full">❤</span>
+          <span class="heart full">❤</span>
         </div>
         <div class="bar-frame small">
           <div class="bar-fill mana"></div>
@@ -90,9 +93,9 @@ export class GameHUD {
       </div>
 
       <div class="controls-panel">
-        <div><strong>WASD</strong> Mover &nbsp;•&nbsp; <strong>Mouse / Setas</strong> Câmera</div>
+        <div><strong>WASD</strong> Mover &nbsp;•&nbsp; <strong>Arrastar Dir. / Setas</strong> Câmera</div>
         <div><strong>Espaço</strong> Pular &nbsp;•&nbsp; <strong>Shift</strong> Esquiva (i-frames)</div>
-        <div><strong>Tab / Botão Meio</strong> Lock-On (Z-Target)</div>
+        <div><strong>Tab / Clique Meio</strong> Lock-On (Z-Target)</div>
         <div><strong>E</strong> Interagir &nbsp;•&nbsp; <strong>R</strong> Renascer no Altar</div>
       </div>
 
@@ -101,21 +104,21 @@ export class GameHUD {
           <div class="spell-cooldown"></div>
           <div class="spell-icon">⚔</div>
           <div class="spell-label">Lâmina</div>
-          <div class="spell-key">LMB / J</div>
+          <div class="spell-key">LMB / J / 1</div>
         </div>
         <div class="spell-slot dart-slot">
           <span class="spell-cost">14</span>
           <div class="spell-cooldown"></div>
           <div class="spell-icon">✦</div>
           <div class="spell-label">Dardo</div>
-          <div class="spell-key">RMB / K</div>
+          <div class="spell-key">RMB / K / 2</div>
         </div>
         <div class="spell-slot rune-slot">
           <span class="spell-cost">34</span>
           <div class="spell-cooldown"></div>
           <div class="spell-icon">◎</div>
           <div class="spell-label">Selo</div>
-          <div class="spell-key">Q / L</div>
+          <div class="spell-key">Q / L / 3</div>
         </div>
       </div>
 
@@ -151,8 +154,8 @@ export class GameHUD {
     `;
     this.root.appendChild(this.container);
 
-    this.hpFill = this.container.querySelector('.bar-fill.hp')!;
-    this.hpText = this.container.querySelector('.hp-val')!;
+    this.heartsRow = this.container.querySelector('.hearts-row')!;
+    this.heartsRow.querySelectorAll<HTMLSpanElement>('.heart').forEach((el) => this.heartEls.push(el));
     this.manaFill = this.container.querySelector('.bar-fill.mana')!;
     this.manaText = this.container.querySelector('.mana-val')!;
     this.stamFill = this.container.querySelector('.bar-fill.stamina')!;
@@ -231,9 +234,18 @@ export class GameHUD {
     // Letterbox state
     this.container.classList.toggle('hud-locked', isLocked);
 
-    // Bars
-    this.hpFill.style.width = `${(player.hp / Math.max(1, player.maxHp)) * 100}%`;
-    this.hpText.textContent = `${player.hp}/${player.maxHp}`;
+    // Zelda-style hearts (5 hearts = 100 HP, supporting full/half/empty states)
+    const hpRatio = Math.max(0, Math.min(1, player.hp / Math.max(1, player.maxHp)));
+    const halfHearts = Math.ceil(hpRatio * 10);
+    for (let i = 0; i < this.heartEls.length; i++) {
+      const rem = halfHearts - i * 2;
+      const el = this.heartEls[i];
+      el.classList.remove('full', 'half', 'empty');
+      if (rem >= 2) el.classList.add('full');
+      else if (rem === 1) el.classList.add('half');
+      else el.classList.add('empty');
+    }
+
     this.manaFill.style.width = `${(player.mana / Math.max(1, player.maxMana)) * 100}%`;
     this.manaText.textContent = `${player.mana}/${player.maxMana}`;
     this.stamFill.style.width = `${(player.stamina / Math.max(1, player.maxStamina)) * 100}%`;
