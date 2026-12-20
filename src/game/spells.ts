@@ -179,6 +179,8 @@ export class SpellAndVfxSystem {
     const outer = comboIndex === 2 ? 3.25 : 2.9;
     const arcGeo = new THREE.RingGeometry(inner, outer, 22, 1, -Math.PI * 0.48, Math.PI * 0.96);
     arcGeo.rotateX(-Math.PI / 2);
+    // RingGeometry starts at +X; rotate +PI/2 around Y so arc sweeps forward (-Z)!
+    arcGeo.rotateY(Math.PI * 0.5);
 
     const color = comboIndex === 2 ? '#ffe073' : '#58f2ff';
     const mat = new THREE.MeshBasicMaterial({

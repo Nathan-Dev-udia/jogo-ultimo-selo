@@ -152,7 +152,7 @@ export class BattleMagePlayer {
       // Blender faces -Y -> glTF +Z -> rotate PI on Y so forward aligns with Three.js -Z
       model.rotation.y = Math.PI;
 
-      // Keep crisp PS1/PS2/3DS pixel-art texture filtering and collect materials for hurt flash
+      // Keep smooth LinearFilter + mipmaps on the 2K Tripo3D PBR textures so face/cloth stay crisp & rich!
       model.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
           obj.castShadow = true;
@@ -160,18 +160,6 @@ export class BattleMagePlayer {
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           for (const mat of mats) {
             if (mat instanceof THREE.MeshStandardMaterial) {
-              if (mat.map) {
-                mat.map.magFilter = THREE.NearestFilter;
-                mat.map.minFilter = THREE.NearestFilter;
-                mat.map.generateMipmaps = false;
-                mat.map.needsUpdate = true;
-              }
-              if (mat.emissiveMap) {
-                mat.emissiveMap.magFilter = THREE.NearestFilter;
-                mat.emissiveMap.minFilter = THREE.NearestFilter;
-                mat.emissiveMap.generateMipmaps = false;
-                mat.emissiveMap.needsUpdate = true;
-              }
               if (!this.modelMaterials.includes(mat)) {
                 this.modelMaterials.push(mat);
               }
@@ -183,7 +171,7 @@ export class BattleMagePlayer {
       this.mixer = new THREE.AnimationMixer(model);
       for (const clip of gltf.animations) {
         const act = this.mixer.clipAction(clip);
-        const isLoop = clip.name === 'Idle' || clip.name === 'Run';
+        const isLoop = clip.name === 'Idle' || clip.name === 'Run' || clip.name === 'Walk';
         act.setLoop(isLoop ? THREE.LoopRepeat : THREE.LoopOnce, isLoop ? Infinity : 1);
         act.clampWhenFinished = !isLoop;
         this.animActions.set(clip.name, act);
@@ -200,9 +188,13 @@ export class BattleMagePlayer {
 
   private playAnim(name: string, fade = 0.14, forceRestart = false, speed = 1.0): void {
     if (!this.mixer) return;
-    const next = this.animActions.get(name);
+    let next = this.animActions.get(name);
+    if (!next && (name === 'Slash2' || name === 'Slash3')) {
+      next = this.animActions.get('Slash1');
+    }
     if (!next) return;
-    if (this.currentAnimName === name && !forceRestart) {
+    const resolvedName = next.getClip().name;
+    if (this.currentAnimName === resolvedName && !forceRestart) {
       next.timeScale = speed;
       return;
     }
@@ -216,7 +208,7 @@ export class BattleMagePlayer {
       next.crossFadeFrom(prev, fade, false);
     }
     next.play();
-    this.currentAnimName = name;
+    this.currentAnimName = resolvedName;
   }
 
   public getGroundY(): number {
@@ -282,6 +274,7 @@ export class BattleMagePlayer {
     if (this.hp <= 0) {
       this.dead = true;
       this.action = 'idle';
+      this.playAnim('Death', 0.14, true, 1.0);
     }
     return true;
   }
@@ -341,7 +334,7 @@ export class BattleMagePlayer {
     this.velocity.z += fwd.z * (this.comboStep === 2 ? 6.2 : 4.2);
 
     const slashAnim = this.comboStep === 0 ? 'Slash1' : this.comboStep === 1 ? 'Slash2' : 'Slash3';
-    this.playAnim(slashAnim, 0.05, true, 1.35);
+    this.playAnim(slashAnim, 0.08, true, 2.4);
     this.sfx.playSlash(this.comboStep);
     this.spells.spawnSlashArc(this.position, this.yaw, this.comboStep);
   }
@@ -415,7 +408,7 @@ export class BattleMagePlayer {
       );
     }
 
-    this.playAnim('CastRune', 0.08, true, 1.55);
+    this.playAnim('CastRune', 0.1, true, 3.2);
     this.sfx.playRuneCharge();
     this.spells.spawnRuneSeal(sealCenter, 4.7, 62);
   }
@@ -546,9 +539,8 @@ export class BattleMagePlayer {
 
     const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
     if (this.dead) {
-      if (this.gltfGroup) {
-        this.gltfGroup.rotation.x = THREE.MathUtils.lerp(this.gltfGroup.rotation.x, -Math.PI * 0.48, dt * 6);
-      }
+      // Death clip holds cleanly on top of ground without sinking/clipping!
+      this.playAnim('Death', 0.14);
     } else if (this.action === 'idle') {
       if (this.gltfGroup) this.gltfGroup.rotation.x = THREE.MathUtils.lerp(this.gltfGroup.rotation.x, 0, dt * 8);
       if (!this.grounded) {

@@ -747,9 +747,9 @@ export function buildWorld(scene: THREE.Scene): WorldHandles {
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3));
   const moteMat = new THREE.PointsMaterial({
     color: '#fff8b0',
-    size: 0.22,
+    size: 0.09,
     transparent: true,
-    opacity: 0.82,
+    opacity: 0.62,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
