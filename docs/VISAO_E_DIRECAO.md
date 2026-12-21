@@ -81,6 +81,7 @@ Em uma frase: **a aventura e a descoberta de um Zelda, com o loop de recompensa 
 | *Elden Ring* | Exploração que recompensa, regiões temáticas, chefes com ataques telegrafados | Tom sombrio, dificuldade punitiva |
 | *Shadow of the Colossus* | Momentos de escala nas cutscenes | Cores lavadas, solidão, melancolia |
 | Concept `ref/Designer (1).png` | Design do herói (adaptado para chibi), paleta, espiral rúnica | O pixel art como estilo principal |
+| Arte conceitual em `ref/concept/` | **Alvo visual atual**: ficha do herói chibi, cena de gameplay com câmera alta, mapa-mundo "Aurora" | O acabamento de render (vinil, sombras suaves caras): em código fica uma versão mais simples |
 
 ### Modo retrô (opcional)
 
@@ -145,7 +146,8 @@ O modelo do Tripo, as animações do Mixamo, os arquivos do Blender, o `assetLoa
 
 - [ ] Câmera estilo Death's Door
 - [ ] Kit de peças + formato de arquivo de fase, com a Clareira refeita nesse formato
-- [ ] Herói em código no estilo brinquedo (capa com física, expressões, poses-chave)
+- [x] Herói em código no estilo brinquedo (protótipo em `src/game/toy/`, prévia em `/hero-preview.html`)
+- [ ] Colocar o herói em código dentro do jogo
 - [ ] Mapa de viagem com 2 ou 3 regiões, uma travada
 - [ ] Save
 - [ ] Teste visual automático

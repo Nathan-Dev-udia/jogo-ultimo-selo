@@ -6,6 +6,10 @@ Um RPG de ação e exploração **para todas as idades**, feito **100% em códig
 
 📌 **Proposta, tom, direção de arte e decisões técnicas** (inclusive por que não Unreal/Unity e por que tudo em código): [docs/VISAO_E_DIRECAO.md](docs/VISAO_E_DIRECAO.md)
 
+🎨 **Arte conceitual** (ficha do herói, cena de gameplay, mapa-mundo): [`ref/concept/`](ref/concept/)
+
+🤖 **Usando agentes de IA (Antigravity etc.)?** As regras do projeto estão em [AGENTS.md](AGENTS.md), lido automaticamente pelo Antigravity.
+
 > **Momento atual:** o jogo está em **transição**. O que roda hoje é o protótipo antigo (câmera em terceira pessoa, personagem modelado no Tripo3D). O novo escopo abaixo está decidido e a primeira fatia jogável é o próximo passo. Nada do protótipo foi apagado ainda.
 
 ---
@@ -58,7 +62,8 @@ Uma fatia pequena que prova a fórmula inteira:
 
 - [ ] **Câmera estilo Death's Door** (alta, fixa, seguindo o jogador)
 - [ ] **Kit de peças + formato de arquivo de fase**, com a Clareira das Ruínas refeita nesse formato
-- [ ] **Herói em código** no estilo brinquedo: chibi, dreads, manto teal, espada, espiral rúnica nas costas, capa com física de mola, expressões no rosto, animações por poses-chave (idle, corrida, golpe, magia, esquiva)
+- [x] **Herói em código** no estilo brinquedo (protótipo em `src/game/toy/`): chibi, dreads, manto teal, espada de cristal, espiral rúnica nas costas, capa com física de mola, 5 expressões, animações por poses-chave (parado, correr, golpe, magia). Veja em `/hero-preview.html`
+- [ ] Colocar o herói em código dentro do jogo (no lugar do modelo do Tripo) e adicionar a esquiva
 - [ ] **Mapa de viagem** com 2 ou 3 regiões, sendo uma travada
 - [ ] **Save** lembrando regiões liberadas, baús abertos e magias conquistadas
 - [ ] **Teste visual automático**: screenshot de cada fase e personagem para pegar quebras antes de jogar
@@ -93,6 +98,11 @@ npm run dev
 Abra o endereço mostrado no terminal (por padrão `http://localhost:5173`) e clique em **Jogar Agora**.
 
 - Já tem o projeto? Use `git pull` e rode `npm install` de novo (o `node_modules` não fica no git: cada sistema instala o seu).
+
+### Prévia do herói em código
+
+- `http://localhost:5173/hero-preview.html`: ficha do herói (frente, lado, costas, 4 expressões e poses de ação), no mesmo formato da ficha de `ref/concept/`, para comparar
+- `http://localhost:5173/hero-preview.html?live`: herói animado. Teclas: `1` parado · `2` correr (em círculo, para ver a capa) · `3` golpe · `4` magia · `E` troca a expressão · arraste para girar · roda do mouse para zoom
 - Build de produção: `npm run build` (gera a pasta `dist/`).
 
 ---
@@ -141,6 +151,8 @@ Abra o endereço mostrado no terminal (por padrão `http://localhost:5173`) e cl
 - `src/game/audio.ts`: efeitos sonoros sintetizados
 - `src/game/assetLoader.ts`: carregador `.glb` e leitor de marcadores do Blender (protótipo antigo, veja [docs/BLENDER_PIPELINE.md](docs/BLENDER_PIPELINE.md))
 - `src/game/skinFix.ts`: corrige os pesos do Mixamo que prendiam o manto nos braços (protótipo antigo)
+- `src/game/toy/`: **novo padrão de personagens em código**: `hero.ts` (montagem do herói), `poses.ts` (poses e animações por quadros-chave), `cape.ts` (capa com física de mola), `toyTextures.ts` (rosto com expressões, túnica, espiral)
+- `src/heroPreview.ts` + `hero-preview.html`: página de prévia do herói
 
 ### Debug de pose
 
