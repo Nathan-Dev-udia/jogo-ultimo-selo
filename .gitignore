@@ -1,0 +1,10 @@
+# Dependências: cada máquina (Windows ou Linux) instala as suas com `npm install`
+node_modules/
+
+# Build de produção: gerado com `npm run build`
+dist/
+
+# Logs e arquivos de sistema
+*.log
+.DS_Store
+Thumbs.db

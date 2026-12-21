@@ -116,4 +116,4 @@ Editar uma malha gerada por IA é difícil para qualquer um, pessoa ou IA, por d
 - [ ] Reduzir a textura 2K do personagem (performance)
 - [ ] Modelar o **Guardião da Clareira Antiga** (chefe) no mesmo estilo
 - [ ] Escrever a premissa da história (respeitando o tom da seção 2)
-- [ ] Higiene do repositório: tirar `node_modules/` e `dist/` do git (`.gitignore`)
+- [x] Higiene do repositório: `node_modules/` e `dist/` fora do git (`.gitignore`)
