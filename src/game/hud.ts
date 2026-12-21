@@ -30,6 +30,7 @@ export class GameHUD {
   private readonly toastEl: HTMLDivElement;
   private readonly controlsPanel: HTMLDivElement;
   private readonly mutePill: HTMLSpanElement;
+  private readonly retroPill: HTMLSpanElement;
 
   private readonly slashCd: HTMLDivElement;
   private readonly dartCd: HTMLDivElement;
@@ -88,6 +89,7 @@ export class GameHUD {
       </div>
 
       <div class="top-right-info">
+        <span class="mini-pill retro-pill">Retrô [P]</span>
         <span class="mini-pill mute-pill">🔊 Som [M]</span>
         <span class="mini-pill">Controles [H]</span>
       </div>
@@ -172,6 +174,7 @@ export class GameHUD {
     this.toastEl = this.container.querySelector('.toast-banner')!;
     this.controlsPanel = this.container.querySelector('.controls-panel')!;
     this.mutePill = this.container.querySelector('.mute-pill')!;
+    this.retroPill = this.container.querySelector('.retro-pill')!;
 
     this.slashCd = this.container.querySelector('.slash-slot .spell-cooldown')!;
     this.dartSlot = this.container.querySelector('.dart-slot')!;
@@ -203,6 +206,10 @@ export class GameHUD {
 
   public toggleControlsHelp(): void {
     this.controlsPanel.classList.toggle('hidden');
+  }
+
+  public setRetro(on: boolean): void {
+    this.retroPill.textContent = on ? '👾 Retrô: ligado [P]' : 'Retrô [P]';
   }
 
   public setMuted(muted: boolean): void {

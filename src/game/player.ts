@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getTerrainHeight, resolveHorizontalCollision, type CylinderCollider } from './world';
 import { loadGlbModel } from './assetLoader';
 import { createRuneCircleTexture } from './textures';
+import { fixArmWeightBleed, type ArmBleedFixResult } from './skinFix';
 import type { DamageableTarget, SpellAndVfxSystem } from './spells';
 import type { SoundFX } from './audio';
 
@@ -79,6 +80,9 @@ export class BattleMagePlayer {
   private mixer: THREE.AnimationMixer | null = null;
   private readonly animActions = new Map<string, THREE.AnimationAction>();
   private currentAnimName = '';
+  // Debug de pose (?debug na URL): congela o mixer num frame escolhido
+  private debugFrozen = false;
+  private armBleedFix: ArmBleedFixResult | null = null;
   private readonly modelMaterials: THREE.MeshStandardMaterial[] = [];
 
   // Fallback simple silhouette while .glb loads
@@ -154,6 +158,10 @@ export class BattleMagePlayer {
 
       // Keep smooth LinearFilter + mipmaps on the 2K Tripo3D PBR textures so face/cloth stay crisp & rich!
       model.traverse((obj) => {
+        // Solta o manto/faixa do casaco que o auto-rig do Mixamo prendeu nos braços
+        if (obj instanceof THREE.SkinnedMesh && obj.name === 'BattleMage_Hero') {
+          this.armBleedFix = fixArmWeightBleed(obj);
+        }
         if (obj instanceof THREE.Mesh) {
           obj.castShadow = true;
           obj.receiveShadow = true;
@@ -209,6 +217,46 @@ export class BattleMagePlayer {
     }
     next.play();
     this.currentAnimName = resolvedName;
+  }
+
+  // ---------- Debug de pose ----------
+  public debugClipNames(): Array<{ name: string; duration: number }> {
+    return [...this.animActions.values()].map((a) => ({ name: a.getClip().name, duration: a.getClip().duration }));
+  }
+
+  /** Congela o personagem no clip `name`, no tempo normalizado `t01` (0 = início, 1 = fim). */
+  public debugPose(name: string, t01: number): boolean {
+    const act = this.animActions.get(name);
+    if (!this.mixer || !act) return false;
+    this.mixer.stopAllAction();
+    act.reset();
+    act.enabled = true;
+    act.setEffectiveWeight(1);
+    act.timeScale = 0;
+    act.play();
+    act.time = THREE.MathUtils.clamp(t01, 0, 1) * act.getClip().duration;
+    this.mixer.update(0);
+    this.currentAnimName = name;
+    this.debugFrozen = true;
+    return true;
+  }
+
+  public debugUnfreeze(): void {
+    if (!this.debugFrozen) return;
+    this.debugFrozen = false;
+    const act = this.animActions.get(this.currentAnimName);
+    if (act) act.timeScale = 1;
+    this.playAnim('Idle', 0.1, true);
+  }
+
+  /** Liga/desliga a correção de pesos do manto (comparação antes/depois). */
+  public debugSetClothFix(on: boolean): number {
+    this.armBleedFix?.setEnabled(on);
+    return this.armBleedFix?.changedVertices ?? 0;
+  }
+
+  public debugGetModel(): THREE.Group | null {
+    return this.gltfGroup;
   }
 
   public getGroundY(): number {
@@ -552,7 +600,7 @@ export class BattleMagePlayer {
       }
     }
 
-    if (this.mixer) {
+    if (this.mixer && !this.debugFrozen) {
       this.mixer.update(dt);
     }
 

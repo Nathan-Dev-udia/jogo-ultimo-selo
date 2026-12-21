@@ -74,6 +74,12 @@ body {
   cursor: default;
 }
 
+/* Modo retrô: pixels grandes e nítidos do render em baixa resolução (estilo PS1/PS2) */
+#game-canvas.retro {
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
 #game-canvas.dragging {
   cursor: grabbing;
 }

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {
+  PALETTE,
+  createBannerTexture,
   createBarkTexture,
   createFoliageTexture,
   createGrassTexture,
@@ -138,59 +140,74 @@ export function buildWorld(scene: THREE.Scene): WorldHandles {
   const floorStoneTex = createStoneTexture(5, 5);
   const barkTex = createBarkTexture(1, 2);
   const foliageTex = createFoliageTexture(2, 2);
-  const pathTex = createPathTexture(2, 6);
+  const pathTex = createPathTexture(2, 8.5); // lajotas quadradas no caminho de 5.2 x 22
   const runeTex = createRuneCircleTexture('#52f2ff', '#ffd966');
   const goldRuneTex = createRuneCircleTexture('#ffe066', '#52f2ff');
-  disposables.push(grassTex, stoneTex, floorStoneTex, barkTex, foliageTex, pathTex, runeTex, goldRuneTex);
+  const bannerTex = createBannerTexture();
+  disposables.push(grassTex, stoneTex, floorStoneTex, barkTex, foliageTex, pathTex, runeTex, goldRuneTex, bannerTex);
 
-  // Materials
+  // Materials (flat shading = facetado low-poly estilo PS1/PS2)
   const stoneMat = new THREE.MeshStandardMaterial({
     map: stoneTex,
-    roughness: 0.85,
-    metalness: 0.05,
+    roughness: 0.95,
+    metalness: 0.0,
+    flatShading: true,
   });
   const darkStoneMat = new THREE.MeshStandardMaterial({
     map: stoneTex,
-    color: new THREE.Color('#9fa092'),
-    roughness: 0.9,
-    metalness: 0.05,
+    color: new THREE.Color('#b4b4cc'),
+    roughness: 0.95,
+    metalness: 0.0,
+    flatShading: true,
   });
   const barkMat = new THREE.MeshStandardMaterial({
     map: barkTex,
-    roughness: 0.95,
+    roughness: 1.0,
+    flatShading: true,
   });
   const foliageMatA = new THREE.MeshStandardMaterial({
     map: foliageTex,
-    color: new THREE.Color('#95f26d'),
-    roughness: 0.78,
+    color: new THREE.Color('#ffffff'),
+    roughness: 0.95,
+    flatShading: true,
   });
   const foliageMatB = new THREE.MeshStandardMaterial({
     map: foliageTex,
-    color: new THREE.Color('#5ee05b'),
-    roughness: 0.8,
+    color: new THREE.Color('#c4e2b4'),
+    roughness: 0.95,
+    flatShading: true,
   });
   const foliageMatGold = new THREE.MeshStandardMaterial({
     map: foliageTex,
-    color: new THREE.Color('#d2e655'),
-    roughness: 0.76,
+    color: new THREE.Color('#9fe6d8'),
+    roughness: 0.95,
+    flatShading: true,
   });
   const goldMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#e8b84b'),
-    metalness: 0.65,
-    roughness: 0.28,
+    color: new THREE.Color('#d9a845'),
+    metalness: 0.55,
+    roughness: 0.4,
+    flatShading: true,
   });
-  disposables.push(stoneMat, darkStoneMat, barkMat, foliageMatA, foliageMatB, foliageMatGold, goldMat);
+  const bannerMat = new THREE.MeshStandardMaterial({
+    map: bannerTex,
+    roughness: 1.0,
+    side: THREE.DoubleSide,
+  });
+  disposables.push(stoneMat, darkStoneMat, barkMat, foliageMatA, foliageMatB, foliageMatGold, goldMat, bannerMat);
 
-  // ---------- 1. SKY DOME & ATMOSPHERIC LIGHTING (OoT 3D vibe) ----------
+  // ---------- 1. CÉU DE FIM DE TARDE COM NUVENS ESTILIZADAS ----------
   const skyGeo = new THREE.SphereGeometry(160, 32, 20);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
+    fog: false,
     uniforms: {
-      topColor: { value: new THREE.Color('#2284e8') },
-      midColor: { value: new THREE.Color('#6dc2ff') },
-      horizonColor: { value: new THREE.Color('#ffe5b4') },
+      topColor: { value: new THREE.Color(PALETTE.skyTop) },
+      midColor: { value: new THREE.Color(PALETTE.skyMid) },
+      horizonColor: { value: new THREE.Color(PALETTE.skyHorizon) },
       sunDir: { value: new THREE.Vector3(0.45, 0.42, -0.78).normalize() },
+      time: { value: 0 },
     },
     vertexShader: `
       varying vec3 vWorldPos;
@@ -205,15 +222,35 @@ export function buildWorld(scene: THREE.Scene): WorldHandles {
       uniform vec3 midColor;
       uniform vec3 horizonColor;
       uniform vec3 sunDir;
+      uniform float time;
       varying vec3 vWorldPos;
+
       void main() {
         vec3 dir = normalize(vWorldPos);
         float h = clamp(dir.y, 0.0, 1.0);
-        vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.28, h));
-        col = mix(col, topColor, smoothstep(0.24, 0.85, h));
+
+        // Degradê suave: dourado no horizonte -> azul limpo no alto
+        vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.3, h));
+        col = mix(col, topColor, smoothstep(0.25, 0.85, h));
+
+        // Sol e halo quente
         float sunAmt = max(dot(dir, sunDir), 0.0);
-        col += vec3(1.0, 0.92, 0.68) * pow(sunAmt, 42.0) * 0.95;
-        col += vec3(1.0, 0.88, 0.6) * pow(sunAmt, 7.0) * 0.2;
+        col += vec3(1.0, 0.93, 0.72) * pow(sunAmt, 300.0) * 1.4;
+        col += vec3(1.0, 0.85, 0.6) * pow(sunAmt, 8.0) * 0.28;
+
+        // Nuvens fofas estilizadas (bordas definidas, sombra lilás embaixo), derivando devagar
+        vec2 uv = dir.xz / (dir.y + 0.25);
+        uv.x += time * 0.004;
+        float n = sin(uv.x * 2.1 + sin(uv.y * 1.7) * 1.3) * 0.5
+                + sin(uv.y * 2.9 - uv.x * 1.2 + 2.0) * 0.35
+                + sin(uv.x * 5.3 + uv.y * 4.1) * 0.15;
+        float cloudMask = smoothstep(0.06, 0.22, h) * (1.0 - smoothstep(0.55, 0.8, h));
+        float cloud = smoothstep(0.42, 0.5, n) * cloudMask;
+        float cloudShade = smoothstep(0.42, 0.7, n);
+        vec3 cloudCol = mix(vec3(0.82, 0.78, 0.95), vec3(1.0, 0.98, 0.94), cloudShade);
+        cloudCol += vec3(1.0, 0.8, 0.55) * pow(sunAmt, 4.0) * 0.25;
+        col = mix(col, cloudCol, cloud * 0.92);
+
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -221,15 +258,15 @@ export function buildWorld(scene: THREE.Scene): WorldHandles {
   const skyDome = new THREE.Mesh(skyGeo, skyMat);
   scene.add(skyDome);
 
-  // Clean sunlit atmospheric haze (never murky gray!)
-  scene.fog = new THREE.FogExp2('#bfe2ff', 0.0095);
+  // Névoa azulada clara: dá profundidade e esconde o fim do mapa (e economiza render)
+  scene.fog = new THREE.FogExp2(PALETTE.fog, 0.0105);
 
-  // Hemisphere fill: azure sky above, warm earthy ground bounce (keeps skin natural!)
-  const hemi = new THREE.HemisphereLight('#9bd6ff', '#8a7d65', 1.05);
+  // Luz ambiente: céu azul em cima, verde quente refletido do chão
+  const hemi = new THREE.HemisphereLight('#a9d2ff', '#6f7d4c', 1.15);
   scene.add(hemi);
 
-  // Primary golden sunlight
-  const sun = new THREE.DirectionalLight('#fff1cf', 2.25);
+  // Sol de fim de tarde, dourado
+  const sun = new THREE.DirectionalLight('#fff0d2', 2.3);
   sun.position.set(34, 42, -32);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -244,8 +281,8 @@ export function buildWorld(scene: THREE.Scene): WorldHandles {
   sun.shadow.normalBias = 0.04;
   scene.add(sun);
 
-  // Subtle warm rim fill from behind spawn
-  const backFill = new THREE.DirectionalLight('#8ac8ff', 0.45);
+  // Contraluz azul-lilás suave (separa silhuetas do fundo)
+  const backFill = new THREE.DirectionalLight('#a9b4ff', 0.55);
   backFill.position.set(-22, 18, 30);
   scene.add(backFill);
 
@@ -257,10 +294,11 @@ export function buildWorld(scene: THREE.Scene): WorldHandles {
 
   const posAttr = terrainGeo.attributes.position as THREE.BufferAttribute;
   const colors = new Float32Array(posAttr.count * 3);
-  const cGrass = new THREE.Color('#b6eb8c');
-  const cLush = new THREE.Color('#86cc6a');
-  const cPath = new THREE.Color('#e0c392');
-  const cHill = new THREE.Color('#70a85b');
+  // Tons quase brancos: a cor vem da textura pixelada, o vertex color só dá variação
+  const cGrass = new THREE.Color('#ffffff');
+  const cLush = new THREE.Color('#c9e3bc');
+  const cPath = new THREE.Color('#e6d2a8');
+  const cHill = new THREE.Color('#9fb0b8');
   const cTmp = new THREE.Color();
 
   for (let i = 0; i < posAttr.count; i++) {
@@ -300,8 +338,9 @@ export function buildWorld(scene: THREE.Scene): WorldHandles {
   const terrainMat = new THREE.MeshStandardMaterial({
     map: grassTex,
     vertexColors: true,
-    roughness: 0.92,
+    roughness: 1.0,
     metalness: 0.0,
+    flatShading: true,
   });
   const terrain = new THREE.Mesh(terrainGeo, terrainMat);
   terrain.receiveShadow = true;
@@ -324,11 +363,14 @@ export function buildWorld(scene: THREE.Scene): WorldHandles {
   disposables.push(pathGeo, pathMat);
 
   // ---------- 3. ARENA DAS RUÍNAS (Boss Arena) ----------
-  const arenaFloorGeo = new THREE.CylinderGeometry(ARENA_RADIUS, ARENA_RADIUS + 0.8, 0.24, 36);
+  const arenaFloorGeo = new THREE.CylinderGeometry(ARENA_RADIUS, ARENA_RADIUS + 0.8, 0.24, 24);
+  // Piso xadrez de lajotas (igual às cenas "Em Ação" do concept)
+  const arenaTileTex = createPathTexture(7, 7);
+  disposables.push(arenaTileTex);
   const arenaFloorMat = new THREE.MeshStandardMaterial({
-    map: floorStoneTex,
-    roughness: 0.86,
-    metalness: 0.06,
+    map: arenaTileTex,
+    roughness: 0.95,
+    metalness: 0.0,
   });
   const arenaFloor = new THREE.Mesh(arenaFloorGeo, arenaFloorMat);
   arenaFloor.position.set(ARENA_CENTER.x, 0.01, ARENA_CENTER.z);
@@ -348,6 +390,9 @@ export function buildWorld(scene: THREE.Scene): WorldHandles {
   const arenaRune = new THREE.Mesh(arenaRuneGeo, arenaRuneMat);
   arenaRune.position.set(ARENA_CENTER.x, 0.145, ARENA_CENTER.z);
   scene.add(arenaRune);
+
+  // Estandartes que balançam com o vento (animados em update)
+  const banners: Array<{ mesh: THREE.Mesh; phase: number }> = [];
 
   // Ring of ancient pillars around the arena (intact & broken)
   const pillarCount = 12;
@@ -372,14 +417,13 @@ export function buildWorld(scene: THREE.Scene): WorldHandles {
     base.receiveShadow = true;
     pGroup.add(base);
 
-    const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.62, 0.72, height, 8),
-      stoneMat,
-    );
+    // Fuste quadrado de blocos empilhados (ruínas do concept são retas, não redondas)
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(1.25, height, 1.25), stoneMat);
     shaft.position.y = 0.65 + height * 0.5;
     shaft.castShadow = true;
     shaft.receiveShadow = true;
     pGroup.add(shaft);
+    pGroup.rotation.y = -angle;
 
     if (!broken) {
       const cap = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.55, 1.85), darkStoneMat);
@@ -388,13 +432,42 @@ export function buildWorld(scene: THREE.Scene): WorldHandles {
       cap.receiveShadow = true;
       pGroup.add(cap);
 
-      // Glowing cyan rune band on tall pillars
+      // Ameias no topo
+      for (const [ox, oz] of [[-0.62, -0.62], [0.62, -0.62], [-0.62, 0.62], [0.62, 0.62]]) {
+        const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 0.5), darkStoneMat);
+        merlon.position.set(ox, 0.65 + height + 0.75, oz);
+        merlon.castShadow = true;
+        pGroup.add(merlon);
+      }
+
+      // Faixa rúnica ciano brilhante
       const band = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.66, 0.66, 0.18, 8),
-        new THREE.MeshBasicMaterial({ color: '#4cf0ff' }),
+        new THREE.BoxGeometry(1.32, 0.18, 1.32),
+        new THREE.MeshBasicMaterial({ color: '#4ce8f0' }),
       );
       band.position.y = height - 0.6;
       pGroup.add(band);
+
+      // Estandarte roxo com a espiral rúnica, virado para o centro da arena
+      if (i % 2 === 0) {
+        const banner = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 2.2, 1, 4), bannerMat);
+        banner.position.set(-0.64, height - 1.9, 0);
+        banner.rotation.y = -Math.PI / 2;
+        pGroup.add(banner);
+        banners.push({ mesh: banner, phase: i * 1.3 });
+      }
+    } else {
+      // Topo quebrado: pedaços desalinhados
+      const chunk = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.7), stoneMat);
+      chunk.position.set(0.2, 0.65 + height + 0.2, -0.15);
+      chunk.rotation.set(0.15, 0.4, 0.1);
+      chunk.castShadow = true;
+      pGroup.add(chunk);
+      const rubble = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.6), darkStoneMat);
+      rubble.position.set(1.2, 0.22, 0.6);
+      rubble.rotation.y = 0.6;
+      rubble.castShadow = true;
+      pGroup.add(rubble);
     }
 
     scene.add(pGroup);
@@ -608,29 +681,145 @@ export function buildWorld(scene: THREE.Scene): WorldHandles {
   }
 
   // ---------- 7. TORRE ANTIGA NO HORIZONTE (Adventure Landmark) ----------
+  // Torre quadrada em ruínas com ameias (silhueta das torres do concept)
   const towerGroup = new THREE.Group();
   const tx = -26;
   const tz = -52;
   towerGroup.position.set(tx, getTerrainHeight(tx, tz) - 1.5, tz);
-  const towerBase = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 6.2, 22, 8), stoneMat);
-  towerBase.position.y = 11;
+  towerGroup.rotation.y = 0.35;
+  const towerTexMat = new THREE.MeshStandardMaterial({
+    map: createStoneTexture(3, 8),
+    roughness: 1.0,
+    flatShading: true,
+  });
+  disposables.push(towerTexMat.map!, towerTexMat);
+  const towerBase = new THREE.Mesh(new THREE.BoxGeometry(9, 24, 9), towerTexMat);
+  towerBase.position.y = 12;
   towerGroup.add(towerBase);
-  const towerCrown = new THREE.Mesh(new THREE.CylinderGeometry(5.3, 4.7, 3.8, 8), darkStoneMat);
-  towerCrown.position.y = 22.8;
+  const towerCrown = new THREE.Mesh(new THREE.BoxGeometry(10.6, 2.2, 10.6), darkStoneMat);
+  towerCrown.position.y = 25;
   towerGroup.add(towerCrown);
-  const towerSpire = new THREE.Mesh(new THREE.ConeGeometry(4.8, 9.5, 8), new THREE.MeshStandardMaterial({
-    color: '#2c5b8c',
-    roughness: 0.65,
-  }));
-  towerSpire.position.y = 29.2;
-  towerGroup.add(towerSpire);
+  // Ameias (uma faltando = ruína)
+  for (let k = 0; k < 16; k++) {
+    if (k === 5 || k === 6 || k === 11) continue;
+    const side = Math.floor(k / 4);
+    const t = (k % 4) / 3 - 0.5;
+    const along = t * 9.2;
+    const mx = side === 0 ? along : side === 1 ? 4.8 : side === 2 ? -along : -4.8;
+    const mz = side === 0 ? -4.8 : side === 1 ? along : side === 2 ? 4.8 : -along;
+    const merlon = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.8, 1.6), darkStoneMat);
+    merlon.position.set(mx, 27, mz);
+    towerGroup.add(merlon);
+  }
+  // Janelas em arco (escuras) e uma janela rúnica acesa
+  const windowMat = new THREE.MeshBasicMaterial({ color: '#141630' });
+  const windowGlowMat = new THREE.MeshBasicMaterial({ color: '#8a5cff' });
+  for (const wy of [8, 15, 20]) {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.4, 0.2), wy === 15 ? windowGlowMat : windowMat);
+    win.position.set(0, wy, 4.55);
+    towerGroup.add(win);
+    const win2 = win.clone();
+    win2.rotation.y = Math.PI / 2;
+    win2.position.set(4.55, wy + 1.5, 0);
+    towerGroup.add(win2);
+  }
   const towerBeacon = new THREE.Mesh(
     new THREE.OctahedronGeometry(1.2, 0),
     new THREE.MeshBasicMaterial({ color: '#6df5ff' }),
   );
-  towerBeacon.position.y = 35.6;
+  towerBeacon.position.y = 30.5;
   towerGroup.add(towerBeacon);
   scene.add(towerGroup);
+
+  // ---------- 7b. MURALHAS COM ARCOS NO HORIZONTE (cenário do concept) ----------
+  const ruinMat = new THREE.MeshStandardMaterial({
+    map: createStoneTexture(1, 2),
+    roughness: 1.0,
+    flatShading: true,
+  });
+  disposables.push(ruinMat.map!, ruinMat);
+
+  const addBox = (
+    parent: THREE.Object3D,
+    w: number, h: number, d: number,
+    x: number, y: number, z: number,
+    mat: THREE.Material = ruinMat,
+  ): THREE.Mesh => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+
+  /** Muralha com N arcos em degraus (arco "pixelado"), com pedaços faltando. */
+  const addArchWall = (x: number, z: number, jitter: number, arches: number, scale: number, seed: number) => {
+    const g = new THREE.Group();
+    g.position.set(x, getTerrainHeight(x, z) - 0.6, z);
+    // Tangente ao vale: a muralha "abraça" a clareira em vez de apontar pra dentro
+    g.rotation.y = Math.atan2(x, z) + jitter;
+    g.scale.setScalar(scale);
+    const rand = (() => {
+      let s = seed;
+      return () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+    })();
+    const span = 3.2;
+    const pier = 1.1;
+    const pierH = 5.2;
+    const total = arches * span + pier;
+    const x0 = -total / 2;
+    for (let a = 0; a <= arches; a++) {
+      const px = x0 + a * span + pier / 2;
+      const broken = rand() > 0.75;
+      const ph = broken ? pierH * (0.45 + rand() * 0.3) : pierH;
+      addBox(g, pier, ph, 1.2, px, ph / 2, 0);
+      if (a === arches || broken) continue;
+      // Arco em degraus: dois blocos de canto + verga
+      const innerL = px + pier / 2;
+      const innerW = span - pier;
+      const cx = innerL + innerW / 2;
+      addBox(g, 0.55, 0.55, 1.2, innerL + 0.27, pierH - 0.28, 0);
+      addBox(g, 0.55, 0.55, 1.2, innerL + innerW - 0.27, pierH - 0.28, 0);
+      addBox(g, innerW, 1.0, 1.2, cx, pierH + 0.5, 0);
+      // Segundo andar parcialmente desmoronado
+      if (rand() > 0.35) {
+        const h2 = 1.2 + rand() * 1.6;
+        addBox(g, span * (0.5 + rand() * 0.5), h2, 1.0, cx, pierH + 1.0 + h2 / 2, 0);
+      }
+    }
+    // Entulho no pé da muralha
+    for (let r = 0; r < 4; r++) {
+      const s = 0.4 + rand() * 0.5;
+      const rb = addBox(g, s, s * 0.7, s, x0 + rand() * total, s * 0.35, 1.0 + rand() * 1.2);
+      rb.rotation.y = rand() * 3;
+    }
+    scene.add(g);
+  };
+
+  /** Torre quadrada pequena e quebrada (como as do fundo do concept). */
+  const addRuinTower = (x: number, z: number, h: number, w: number) => {
+    const g = new THREE.Group();
+    g.position.set(x, getTerrainHeight(x, z) - 0.8, z);
+    g.rotation.y = (x * 0.13 + z * 0.07) % Math.PI;
+    addBox(g, w, h, w, 0, h / 2, 0);
+    addBox(g, w * 0.45, h * 0.18, w * 0.3, w * 0.25, h + h * 0.09, -w * 0.35);
+    addBox(g, w * 0.3, h * 0.1, w * 0.3, -w * 0.35, h + h * 0.05, w * 0.35);
+    addBox(g, w * 0.35, w * 0.6, 0.15, 0, h * 0.62, w / 2 + 0.02, windowMat);
+    scene.add(g);
+  };
+
+  addArchWall(-32, -40, 0.12, 4, 1.35, 11);
+  addArchWall(36, -36, -0.1, 3, 1.4, 23);
+  addArchWall(-51, 4, 0.08, 5, 1.5, 37);
+  addArchWall(48, 22, -0.15, 3, 1.5, 41);
+  addArchWall(6, -55, 0.05, 5, 1.6, 53);
+  addArchWall(-30, 45, 0.1, 3, 1.4, 67);
+  addRuinTower(-46, -22, 13, 4.2);
+  addRuinTower(52, -6, 11, 3.8);
+  addRuinTower(24, -50, 15, 4.6);
+  addRuinTower(-44, 30, 10, 3.6);
+  addRuinTower(40, 40, 12, 4.0);
 
   // ---------- 8. STYLIZED TREES & BOULDERS (Wind Sway!) ----------
   const canopies: Array<{ group: THREE.Group; phase: number }> = [];
@@ -641,7 +830,7 @@ export function buildWorld(scene: THREE.Scene): WorldHandles {
 
     const trunkH = 3.2 * scale;
     const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.32 * scale, 0.56 * scale, trunkH, 7),
+      new THREE.CylinderGeometry(0.32 * scale, 0.5 * scale, trunkH, 5),
       barkMat,
     );
     trunk.position.y = trunkH * 0.5 - 0.1;
@@ -653,6 +842,7 @@ export function buildWorld(scene: THREE.Scene): WorldHandles {
     crownGroup.position.y = trunkH;
     const leafMat = goldTint ? foliageMatGold : scale > 1.15 ? foliageMatA : foliageMatB;
 
+    // Copa em "pufes" low-poly facetados (estilo Zelda 3DS)
     const puffs = [
       { x: 0, y: 1.1, z: 0, r: 2.05 },
       { x: -1.1, y: 0.55, z: 0.6, r: 1.45 },
@@ -745,9 +935,10 @@ export function buildWorld(scene: THREE.Scene): WorldHandles {
   }
   const moteGeo = new THREE.BufferGeometry();
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3));
+  // Poeira dourada / faíscas de fada flutuando na luz
   const moteMat = new THREE.PointsMaterial({
-    color: '#fff8b0',
-    size: 0.09,
+    color: '#fff6c0',
+    size: 0.1,
     transparent: true,
     opacity: 0.62,
     blending: THREE.AdditiveBlending,
@@ -818,6 +1009,20 @@ export function buildWorld(scene: THREE.Scene): WorldHandles {
 
       // Distant tower beacon
       towerBeacon.rotation.y = elapsed * 0.9;
+
+      // Nuvens derivando
+      skyMat.uniforms.time.value = elapsed;
+
+      // Estandartes balançando
+      for (const b of banners) {
+        const pos = b.mesh.geometry.attributes.position as THREE.BufferAttribute;
+        for (let v = 0; v < pos.count; v++) {
+          const yLocal = pos.getY(v); // +1.1 topo, -1.1 base
+          const sway = (1.1 - yLocal) / 2.2;
+          pos.setZ(v, Math.sin(elapsed * 2.2 + b.phase + yLocal * 1.5) * 0.12 * sway);
+        }
+        pos.needsUpdate = true;
+      }
 
       // Torch flicker
       for (const f of flames) {

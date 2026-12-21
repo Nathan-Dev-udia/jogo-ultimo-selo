@@ -7,6 +7,7 @@ import { BattleMagePlayer } from './game/player';
 import { CrystalSentinel, GuardianBoss, type EnemyEntity } from './game/enemy';
 import { GameCamera } from './game/camera';
 import { GameHUD } from './game/hud';
+import { setRetroTextureFiltering } from './game/textures';
 
 const stage = document.getElementById('game-stage') as HTMLElement;
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -21,7 +22,11 @@ function getStageSize(): { width: number; height: number } {
 
 const initialSize = getStageSize();
 
-// Renderer configured for crisp vibrant OoT 3D color grading inside the windowed stage
+// Visual padrão: estilizado pintado (tipo Zelda 3DS), resolução nativa com antialiasing.
+// Modo retrô opcional (tecla P): renderiza em 1/RETRO_PIXEL_SCALE da resolução e amplia
+// sem filtro (canvas.retro usa `image-rendering: pixelated`) + texturas com pixel duro.
+const RETRO_PIXEL_SCALE = 3;
+const RETRO_STORAGE_KEY = 'projeto-mago:retro';
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(initialSize.width, initialSize.height, false);
@@ -35,6 +40,26 @@ const scene = new THREE.Scene();
 const sfx = new SoundFX();
 const gameCamera = new GameCamera(initialSize.width / initialSize.height);
 const world = buildWorld(scene);
+
+let retroMode = false;
+function setRetroMode(on: boolean): void {
+  retroMode = on;
+  renderer.setPixelRatio(on ? 1 / RETRO_PIXEL_SCALE : Math.min(window.devicePixelRatio, 2));
+  const { width, height } = getStageSize();
+  renderer.setSize(width, height, false);
+  canvas.classList.toggle('retro', on);
+  setRetroTextureFiltering(on);
+  try {
+    localStorage.setItem(RETRO_STORAGE_KEY, on ? '1' : '0');
+  } catch {
+    /* navegação privada: só não persiste */
+  }
+}
+try {
+  if (localStorage.getItem(RETRO_STORAGE_KEY) === '1') setRetroMode(true);
+} catch {
+  /* ignore */
+}
 
 // Shared mutable handles filled right after creation
 let player: BattleMagePlayer;
@@ -158,6 +183,32 @@ hud = new GameHUD(hudRoot, {
     restartAll();
   },
 });
+hud.setRetro(retroMode);
+
+// ---------- Debug de pose (abra o jogo com ?debug na URL) ----------
+// No console: __mage.clips() · __mage.pose('Slash1', 0.4) · __mage.view(90, 2.6, 1.2) · __mage.free()
+// __mage.clothFix(false) mostra os pesos originais do Mixamo (antes da correção do manto).
+// view(anguloGraus, distancia, altura): 0 = frente do personagem, 90 = lado direito, 180 = costas.
+let debugView: { yaw: number; dist: number; height: number } | null = null;
+if (new URLSearchParams(location.search).has('debug')) {
+  (window as unknown as { __mage: unknown }).__mage = {
+    clips: () => player.debugClipNames(),
+    pose: (name: string, t01: number) => player.debugPose(name, t01),
+    view: (yawDeg: number, dist = 2.6, height = 1.2) => {
+      debugView = { yaw: THREE.MathUtils.degToRad(yawDeg), dist, height };
+    },
+    free: () => {
+      debugView = null;
+      player.debugUnfreeze();
+    },
+    model: () => player.debugGetModel(),
+    clothFix: (on: boolean) => player.debugSetClothFix(on),
+    hideHud: (hide = true) => {
+      hudRoot.style.display = hide ? 'none' : '';
+    },
+  };
+  console.info('[debug] __mage disponível: clips(), pose(nome, t), view(graus, dist, altura), free(), hideHud()');
+}
 
 // Input tracking
 const keys = new Set<string>();
@@ -214,6 +265,10 @@ window.addEventListener('keydown', (e) => {
   else if (code === 'KeyR' && !victoryShown) respawnAtAltar();
   else if (code === 'KeyH') hud.toggleControlsHelp();
   else if (code === 'KeyM') hud.setMuted(sfx.toggleMute());
+  else if (code === 'KeyP') {
+    setRetroMode(!retroMode);
+    hud.setRetro(retroMode);
+  }
 });
 
 window.addEventListener('keyup', (e) => {
@@ -403,6 +458,18 @@ function animate(now: number): void {
     reticle,
     Boolean(lockTarget && lockTarget.alive),
   );
+
+  if (debugView) {
+    // Câmera orbital fixa relativa à frente do personagem (yaw 0 = olhando para -Z)
+    const a = player.yaw + debugView.yaw;
+    const cam = gameCamera.camera;
+    cam.position.set(
+      player.position.x - Math.sin(a) * debugView.dist,
+      player.position.y + debugView.height,
+      player.position.z - Math.cos(a) * debugView.dist,
+    );
+    cam.lookAt(player.position.x, player.position.y + 1.0, player.position.z);
+  }
 
   renderer.render(scene, gameCamera.camera);
 }

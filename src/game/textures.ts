@@ -19,59 +19,149 @@ function makeCanvas(size = 512): { canvas: HTMLCanvasElement; ctx: CanvasRenderi
   return { canvas, ctx };
 }
 
+// ---------------------------------------------------------------------------
+// Modo visual: "pintado" (padrão, estilizado tipo Zelda 3DS) ou "retrô" (PS1/PS2).
+// Toda textura de mundo passa por configureTexture e fica registrada aqui, para o
+// modo retrô poder trocar o filtro de todas de uma vez.
+// ---------------------------------------------------------------------------
+const worldTextures = new Set<THREE.Texture>();
+let retroFiltering = false;
+
+function applyFiltering(tex: THREE.Texture): void {
+  if (retroFiltering) {
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+  } else {
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = 4;
+  }
+  tex.needsUpdate = true;
+}
+
+/** Liga/desliga o filtro "pixel duro" em todas as texturas de mundo. */
+export function setRetroTextureFiltering(on: boolean): void {
+  retroFiltering = on;
+  worldTextures.forEach(applyFiltering);
+}
+
 function configureTexture(canvas: HTMLCanvasElement, repeatX = 1, repeatY = 1): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
-  // Crisp PS1/PS2/3DS pixel-art filtering matching ref/Designer (1).png
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
-  tex.needsUpdate = true;
+  applyFiltering(tex);
+  worldTextures.add(tex);
+  const baseDispose = tex.dispose.bind(tex);
+  tex.dispose = () => {
+    worldTextures.delete(tex);
+    baseDispose();
+  };
   return tex;
 }
 
+function pick<T>(rand: () => number, arr: T[]): T {
+  return arr[Math.floor(rand() * arr.length)];
+}
+
+/** Desenha `draw(x, y)` também deslocado ±size, para a pincelada continuar do outro lado (textura sem emenda). */
+function tiled(size: number, x: number, y: number, reach: number, draw: (x: number, y: number) => void): void {
+  for (const ox of [-size, 0, size]) {
+    for (const oy of [-size, 0, size]) {
+      const px = x + ox;
+      const py = y + oy;
+      if (px + reach < 0 || px - reach > size || py + reach < 0 || py - reach > size) continue;
+      draw(px, py);
+    }
+  }
+}
+
+/** Pincelada: elipse suave com leve degradê, como tinta guache. */
+function stroke(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  x: number, y: number,
+  rx: number, ry: number,
+  rot: number,
+  color: string,
+  alpha: number,
+): void {
+  tiled(size, x, y, Math.max(rx, ry), (px, py) => {
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(rot);
+    ctx.scale(1, ry / rx);
+    const g = ctx.createRadialGradient(0, 0, rx * 0.2, 0, 0, rx);
+    g.addColorStop(0, color);
+    g.addColorStop(0.7, color);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
 /**
- * Lush sunlit mossy grass inspired by Ocarina of Time 3D (Kokiri Forest / Hyrule Field).
- * Vibrant emerald & warm olive brushstrokes in crisp pixel-art resolution.
+ * Paleta oficial do concept (amostras laterais de ref/Designer (1).png):
+ * azul profundo, ciano/teal, verde, roxo, pedra lavanda e marrom couro.
+ */
+export const PALETTE = {
+  blue: '#1f4fa0',
+  teal: '#1fa3a8',
+  green: '#3fa34a',
+  purple: '#7a3fb0',
+  stone: '#a8a8b8',
+  brown: '#7a5428',
+  gold: '#e8b84b',
+  // Céu de fim de tarde (azul limpo -> dourado no horizonte)
+  skyTop: '#2f6fd0',
+  skyMid: '#78b4f0',
+  skyHorizon: '#ffe0b0',
+  fog: '#bcd2f2',
+  // Pedra das ruínas (cinza lavanda quente)
+  stoneLight: '#cfcbd8',
+  stoneMid: '#aaa8bd',
+  stoneDark: '#8b89a3',
+  stoneShadow: '#686885',
+  mortar: '#55566e',
+  moss: '#5fae45',
+  mossDark: '#3d8236',
+};
+
+/**
+ * Grama pintada à mão: base verde viva com pinceladas claras/escuras e florzinhas
+ * roxas e ciano (cores do herói).
  */
 export function createGrassTexture(repeatX = 16, repeatY = 16): THREE.CanvasTexture {
-  const size = 128;
+  const size = 256;
   const { canvas, ctx } = makeCanvas(size);
   const rand = mulberry32(101);
 
-  ctx.fillStyle = '#4e8f3a';
+  ctx.fillStyle = '#56a943';
   ctx.fillRect(0, 0, size, size);
 
-  const patchColors = ['#5fa640', '#3f7831', '#6cb346', '#4a8538', '#79bf4c'];
-  for (let i = 0; i < 65; i++) {
-    const x = Math.floor(rand() * size);
-    const y = Math.floor(rand() * size);
-    const rx = 6 + Math.floor(rand() * 14);
-    const ry = 5 + Math.floor(rand() * 11);
-    const color = patchColors[Math.floor(rand() * patchColors.length)];
-    ctx.fillStyle = color;
-    ctx.globalAlpha = 0.55;
-    ctx.fillRect(x, y, rx, ry);
+  // Manchas grandes de luz e sombra
+  const patches = ['#6cbd4c', '#4a9a3c', '#7ccb55', '#479238', '#62b448'];
+  for (let i = 0; i < 40; i++) {
+    stroke(ctx, size, rand() * size, rand() * size, 30 + rand() * 40, 18 + rand() * 25, rand() * Math.PI, pick(rand, patches), 0.45);
   }
 
-  const bladeColors = ['#2f6124', '#3f7d2f', '#66b43e', '#84cc50', '#97d95c', '#509438'];
-  for (let i = 0; i < 420; i++) {
-    const x = Math.floor(rand() * size);
-    const y = Math.floor(rand() * size);
-    const h = 3 + Math.floor(rand() * 5);
-    ctx.fillStyle = bladeColors[Math.floor(rand() * bladeColors.length)];
-    ctx.globalAlpha = 0.85;
-    ctx.fillRect(x, y, 2, h);
+  // Pinceladas de folha (traços curtos inclinados)
+  const blades = ['#3f8a33', '#7fd45a', '#94de68', '#4f9e3c', '#3a7d30'];
+  for (let i = 0; i < 520; i++) {
+    stroke(ctx, size, rand() * size, rand() * size, 4 + rand() * 4, 1.4 + rand() * 1.2, -1.2 + rand() * 0.5, pick(rand, blades), 0.55);
   }
 
-  const petalColors = ['#fff5b8', '#ffe066', '#9ce8ff'];
-  for (let i = 0; i < 18; i++) {
-    ctx.fillStyle = petalColors[Math.floor(rand() * petalColors.length)];
-    ctx.globalAlpha = 0.9;
-    ctx.fillRect(Math.floor(rand() * size), Math.floor(rand() * size), 2, 2);
+  // Florzinhas
+  const flowers = ['#b48cf0', '#6fe3dc', '#fff3b0', '#ffffff'];
+  for (let i = 0; i < 26; i++) {
+    stroke(ctx, size, rand() * size, rand() * size, 2.2, 2.2, 0, pick(rand, flowers), 0.95);
   }
 
   ctx.globalAlpha = 1;
@@ -79,137 +169,238 @@ export function createGrassTexture(repeatX = 16, repeatY = 16): THREE.CanvasText
 }
 
 /**
- * Hand-painted pixel-art sandstone/limestone ruin blocks with mossy seams.
+ * Blocos de pedra pintados, cinza lavanda com luz quente em cima e musgo nas juntas.
  */
 export function createStoneTexture(repeatX = 2, repeatY = 2): THREE.CanvasTexture {
-  const size = 128;
+  const size = 256;
   const { canvas, ctx } = makeCanvas(size);
   const rand = mulberry32(202);
 
-  ctx.fillStyle = '#475441';
+  ctx.fillStyle = PALETTE.mortar;
   ctx.fillRect(0, 0, size, size);
 
   const rows = 4;
   const rowH = size / rows;
-  const stonePalette = ['#c9bfa5', '#beb296', '#d4c9ad', '#b2a68b', '#cdc0a2'];
+  const tones = [PALETTE.stoneLight, PALETTE.stoneMid, PALETTE.stoneMid, PALETTE.stoneDark, '#bdb9cc'];
 
   for (let r = 0; r < rows; r++) {
-    const cols = r % 2 === 0 ? 3 : 2;
+    const cols = 2;
     const offset = r % 2 === 0 ? 0 : size / 4;
     const colW = size / cols;
 
     for (let c = -1; c <= cols; c++) {
-      const bx = Math.floor(c * colW + offset + 2);
-      const by = Math.floor(r * rowH + 2);
-      const bw = Math.floor(colW - 4);
-      const bh = Math.floor(rowH - 4);
+      const bx = c * colW + offset + 4;
+      const by = r * rowH + 4;
+      const bw = colW - 8;
+      const bh = rowH - 8;
+      const base = pick(rand, tones);
 
-      ctx.fillStyle = stonePalette[Math.floor(rand() * stonePalette.length)];
-      ctx.fillRect(bx, by, bw, bh);
+      // Bloco com cantos arredondados
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = base;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 10);
+      ctx.fill();
 
-      // Top/left crisp bevel highlight
-      ctx.fillStyle = '#e5dcc5';
-      ctx.fillRect(bx, by, bw, 3);
-      ctx.fillRect(bx, by, 3, bh);
-      // Bottom/right shade
-      ctx.fillStyle = '#877c66';
-      ctx.fillRect(bx, by + bh - 3, bw, 3);
-      ctx.fillRect(bx + bw - 3, by, 3, bh);
+      // Luz quente no topo, sombra azulada embaixo
+      const grad = ctx.createLinearGradient(0, by, 0, by + bh);
+      grad.addColorStop(0, 'rgba(255, 240, 215, 0.45)');
+      grad.addColorStop(0.45, 'rgba(255, 240, 215, 0)');
+      grad.addColorStop(1, 'rgba(60, 60, 110, 0.35)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 10);
+      ctx.fill();
 
-      // Subtle pixel speckles
-      for (let s = 0; s < 10; s++) {
-        ctx.fillStyle = rand() > 0.5 ? '#dad0b6' : '#968b72';
-        ctx.fillRect(bx + 4 + Math.floor(rand() * (bw - 8)), by + 4 + Math.floor(rand() * (bh - 8)), 3, 3);
+      // Pinceladas de textura dentro do bloco
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 10);
+      ctx.clip();
+      for (let s = 0; s < 14; s++) {
+        const light = rand() > 0.5;
+        ctx.globalAlpha = 0.22;
+        ctx.fillStyle = light ? '#e8e4ee' : '#73718e';
+        ctx.beginPath();
+        ctx.ellipse(bx + rand() * bw, by + rand() * bh, 6 + rand() * 12, 3 + rand() * 5, rand() * 3, 0, Math.PI * 2);
+        ctx.fill();
       }
-
-      // Moss pixels along bottom
-      if (rand() > 0.35) {
-        ctx.fillStyle = '#4e8a35';
-        for (let m = 0; m < 5; m++) {
-          ctx.fillRect(bx + Math.floor(rand() * (bw - 6)), by + bh - 4, 5, 4);
+      // Rachadura ocasional
+      if (rand() > 0.7) {
+        ctx.globalAlpha = 0.6;
+        ctx.strokeStyle = PALETTE.stoneShadow;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        let cx = bx + 12 + rand() * (bw - 24);
+        ctx.moveTo(cx, by + 6);
+        for (let cy = by + 6; cy < by + bh - 6; cy += 8) {
+          cx += (rand() - 0.5) * 8;
+          ctx.lineTo(cx, cy);
+        }
+        ctx.stroke();
+      }
+      // Musgo escorrendo do topo
+      if (rand() > 0.4) {
+        for (let m = 0; m < 6; m++) {
+          ctx.globalAlpha = 0.85;
+          ctx.fillStyle = rand() > 0.4 ? PALETTE.moss : PALETTE.mossDark;
+          const mx = bx + rand() * bw;
+          const len = 6 + rand() * 14;
+          ctx.beginPath();
+          ctx.ellipse(mx, by + len * 0.4, 5 + rand() * 7, len * 0.6, 0, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
+      ctx.restore();
     }
   }
 
+  ctx.globalAlpha = 1;
   return configureTexture(canvas, repeatX, repeatY);
 }
 
 /**
- * Pixel-art warm tree bark with vertical grain.
+ * Casca de árvore pintada com veios verticais.
  */
 export function createBarkTexture(repeatX = 1, repeatY = 2): THREE.CanvasTexture {
   const size = 128;
   const { canvas, ctx } = makeCanvas(size);
   const rand = mulberry32(303);
 
-  ctx.fillStyle = '#6c4930';
+  ctx.fillStyle = '#6e4a30';
   ctx.fillRect(0, 0, size, size);
 
-  const tones = ['#523522', '#7e5638', '#8d6241', '#5f3f29', '#4a2f1d'];
-  for (let i = 0; i < 110; i++) {
-    ctx.fillStyle = tones[Math.floor(rand() * tones.length)];
-    ctx.fillRect(Math.floor(rand() * size), Math.floor(rand() * size), 4 + Math.floor(rand() * 4), 14 + Math.floor(rand() * 24));
+  const tones = ['#553722', '#8a5f3d', '#9b6c45', '#46301f'];
+  for (let i = 0; i < 70; i++) {
+    stroke(ctx, size, rand() * size, rand() * size, 14 + rand() * 18, 2.5 + rand() * 3, Math.PI / 2 + (rand() - 0.5) * 0.2, pick(rand, tones), 0.55);
+  }
+  for (let i = 0; i < 6; i++) {
+    stroke(ctx, size, rand() * size, rand() * size, 7, 5, 0, PALETTE.mossDark, 0.7);
   }
 
-  ctx.fillStyle = '#538a3b';
-  for (let i = 0; i < 10; i++) {
-    ctx.fillRect(Math.floor(rand() * size), Math.floor(rand() * size), 8, 6);
-  }
-
+  ctx.globalAlpha = 1;
   return configureTexture(canvas, repeatX, repeatY);
 }
 
 /**
- * Crisp pixel-art sunlit leaf canopy texture.
+ * Folhagem pintada: tufos de folhas claros sobre verde profundo.
  */
 export function createFoliageTexture(repeatX = 2, repeatY = 2): THREE.CanvasTexture {
   const size = 128;
   const { canvas, ctx } = makeCanvas(size);
   const rand = mulberry32(404);
 
-  ctx.fillStyle = '#2d7a31';
+  ctx.fillStyle = '#3a8f3c';
   ctx.fillRect(0, 0, size, size);
 
-  const leafColors = ['#205e24', '#318234', '#48a63c', '#6bc445', '#82d653', '#2a702d'];
-  for (let i = 0; i < 220; i++) {
-    ctx.fillStyle = leafColors[Math.floor(rand() * leafColors.length)];
-    ctx.fillRect(Math.floor(rand() * size), Math.floor(rand() * size), 6 + Math.floor(rand() * 6), 5 + Math.floor(rand() * 5));
+  const leafColors = ['#2c7531', '#46a645', '#5fbd50', '#24632b', '#7fd25e'];
+  for (let i = 0; i < 160; i++) {
+    stroke(ctx, size, rand() * size, rand() * size, 6 + rand() * 6, 4 + rand() * 3, rand() * Math.PI, pick(rand, leafColors), 0.6);
   }
 
+  ctx.globalAlpha = 1;
   return configureTexture(canvas, repeatX, repeatY);
 }
 
 /**
- * Pixel-art warm sandy dirt & cobblestone path texture.
+ * Piso xadrez de lajotas (bege quente + pedra lavanda), igual às cenas "Em Ação" do concept.
  */
 export function createPathTexture(repeatX = 1, repeatY = 1): THREE.CanvasTexture {
-  const size = 128;
+  const size = 256;
   const { canvas, ctx } = makeCanvas(size);
   const rand = mulberry32(505);
 
-  ctx.fillStyle = '#b99b6d';
+  ctx.fillStyle = '#5d5a62';
   ctx.fillRect(0, 0, size, size);
 
-  const tones = ['#c8ab7b', '#a88a5d', '#d4bb8e', '#9c7e54'];
-  for (let i = 0; i < 70; i++) {
-    ctx.fillStyle = tones[Math.floor(rand() * tones.length)];
-    ctx.fillRect(Math.floor(rand() * size), Math.floor(rand() * size), 8 + Math.floor(rand() * 10), 6 + Math.floor(rand() * 8));
+  const cells = 4;
+  const cell = size / cells;
+  const warm = ['#d2c19b', '#c7b48c', '#dccba6'];
+  const cool = ['#aeacc2', '#a3a1b9', '#b8b6ca'];
+
+  for (let r = 0; r < cells; r++) {
+    for (let c = 0; c < cells; c++) {
+      const x = c * cell + 3;
+      const y = r * cell + 3;
+      const w = cell - 6;
+      const isWarm = (r + c) % 2 === 0;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = pick(rand, isWarm ? warm : cool);
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, w, 7);
+      ctx.fill();
+
+      const grad = ctx.createLinearGradient(x, y, x + w, y + w);
+      grad.addColorStop(0, 'rgba(255,245,225,0.35)');
+      grad.addColorStop(0.5, 'rgba(255,245,225,0)');
+      grad.addColorStop(1, 'rgba(50,50,90,0.25)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, w, 7);
+      ctx.fill();
+
+      for (let s = 0; s < 5; s++) {
+        ctx.globalAlpha = 0.2;
+        ctx.fillStyle = isWarm ? '#9a8a68' : '#7a7894';
+        ctx.beginPath();
+        ctx.ellipse(x + 8 + rand() * (w - 16), y + 8 + rand() * (w - 16), 4 + rand() * 6, 2 + rand() * 3, rand() * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   }
 
-  for (let i = 0; i < 24; i++) {
-    const x = Math.floor(rand() * (size - 16));
-    const y = Math.floor(rand() * (size - 12));
-    const w = 10 + Math.floor(rand() * 8);
-    const h = 7 + Math.floor(rand() * 6);
-    ctx.fillStyle = '#8b7958';
-    ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
-    ctx.fillStyle = rand() > 0.4 ? '#cfc1a3' : '#b7a98a';
-    ctx.fillRect(x, y, w, h);
+  // Grama nascendo entre as lajotas
+  for (let i = 0; i < 18; i++) {
+    const onRow = rand() > 0.5;
+    const k = Math.floor(rand() * cells) * cell;
+    const t = rand() * size;
+    const color = rand() > 0.5 ? PALETTE.moss : PALETTE.mossDark;
+    if (onRow) stroke(ctx, size, t, k, 7, 3, 0, color, 0.9);
+    else stroke(ctx, size, k, t, 3, 7, 0, color, 0.9);
   }
 
+  ctx.globalAlpha = 1;
   return configureTexture(canvas, repeatX, repeatY);
 }
+
+/**
+ * Pano/estandarte roxo com a espiral rúnica teal (mesmo símbolo da capa do herói).
+ * Desenhado em 16x32 "pixels lógicos" ampliados 4x, para ficar nítido nos dois modos.
+ */
+export function createBannerTexture(): THREE.CanvasTexture {
+  const w = 16;
+  const h = 32;
+  const k = 4;
+  const canvas = document.createElement('canvas');
+  canvas.width = w * k;
+  canvas.height = h * k;
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(k, k);
+  ctx.fillStyle = '#5a2f8f';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#7a3fb0';
+  for (let y = 0; y < h; y += 2) ctx.fillRect(y % 4 === 0 ? 0 : 1, y, w - 1, 1);
+  ctx.fillStyle = '#1fa3a8';
+  ctx.fillRect(0, 0, w, 2);
+  ctx.fillRect(0, h - 4, w, 1);
+  // Espiral
+  const spiral = [
+    [7, 10], [8, 10], [9, 11], [9, 12], [8, 13], [7, 13], [6, 12], [6, 11],
+    [5, 10], [5, 9], [6, 8], [7, 8], [8, 8], [9, 8], [10, 9], [11, 10],
+    [11, 11], [11, 12], [11, 13], [10, 14], [9, 15], [8, 15], [7, 15], [6, 15],
+    [5, 14], [4, 13],
+  ];
+  ctx.fillStyle = '#5fe0d6';
+  for (const [x, y] of spiral) ctx.fillRect(x, y + 4, 1, 1);
+  // Franja
+  ctx.fillStyle = '#1fa3a8';
+  for (let x = 0; x < w; x += 2) ctx.fillRect(x, h - 2, 1, 2);
+  const tex = configureTexture(canvas, 1, 1);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
 
 /**
  * Glowing concentric arcane rune circle (transparent background) for Selo Rúnico & Altar.

@@ -1,8 +1,10 @@
 # Projeto Mago *(título provisório)*
 
-Protótipo jogável 3D feito com **Three.js + TypeScript + Vite**, combinando a estética vibrante e pintada à mão de ***The Legend of Zelda: Ocarina of Time 3D*** (Nintendo 3DS) com combate dinâmico de **Battle Mage** e exploração recompensadora inspirada em ***Elden Ring***.
+Protótipo jogável 3D feito com **Three.js + TypeScript + Vite**: um RPG de ação leve, **para todas as idades**, em que um **Battle Mage** (lâmina + magia) explora ruínas antigas e **libera magias novas explorando**, como em ***Elden Ring***, montando tipos diferentes de mago. O visual é **estilizado e pintado à mão** (linha ***Zelda 3DS***), com a paleta do concept `ref/Designer (1).png` e um **modo retrô PS1/PS2 opcional** (tecla `P`).
 
-O projeto já inclui uma base pronta (`GLTFLoader` + leitor de marcadores) para importar modelos e mapas feitos no **Blender (`.glb`)** conforme a arte evoluir — veja [docs/BLENDER_PIPELINE.md](docs/BLENDER_PIPELINE.md).
+📌 **Proposta, tom, direção de arte e decisões técnicas** (inclusive por que não Unreal/Unity): [docs/VISAO_E_DIRECAO.md](docs/VISAO_E_DIRECAO.md)
+
+O projeto já inclui uma base pronta (`GLTFLoader` + leitor de marcadores) para importar modelos e mapas feitos no **Blender (`.glb`)**: veja [docs/BLENDER_PIPELINE.md](docs/BLENDER_PIPELINE.md).
 
 ---
 
@@ -38,13 +40,14 @@ npm run build
 | Renascer no Altar | `R` |
 | Mostrar/esconder controles | `H` |
 | Mutar / desmutar som | `M` |
+| Modo retrô PS1/PS2 (liga/desliga, fica salvo) | `P` |
 
 ---
 
 ## O que já está jogável neste Vertical Slice
 
-- **Clareira das Ruínas Antigas (Estética *OoT 3D*):**
-  - Céu em degradê azul/dourado, luz solar quente com sombras suaves, texturas procedurais pintadas à mão (grama, pedra musgosa, casca de árvore, folhagem, caminho e círculos rúnicos) e partículas flutuantes.
+- **Clareira das Ruínas Antigas (estilizado pintado tipo *Zelda 3DS*, com a paleta do concept `ref/Designer (1).png`):**
+  - Texturas pintadas à mão geradas em código, céu de fim de tarde com nuvens estilizadas, **modo retrô PS1/PS2 opcional** (tecla `P`: render em baixa resolução + pixel duro), paleta do concept (`PALETTE` em `src/game/textures.ts`), pedra lavanda com musgo, piso xadrez de lajotas, pilares e torres quadrados com ameias, muralhas com arcos em degraus no horizonte, árvores low-poly facetadas, estandartes roxos com a espiral rúnica e poeira dourada flutuando.
   - **Altar Rúnico** (checkpoint/cura), caminho de tochas e arco antigo enquadrando a **Arena do Guardião**, além da torre antiga no horizonte.
   - **Recanto Secreto a Leste** guardado por 2 **Sentinelas de Cristal**, contendo um **Baú Antigo** que concede **+40 Mana Máx**, **+3 Essências** e evolui o **Dardo de Cristal** para **Dardo Triplo**!
 - **Battle Mage (Tripo3D + Mixamo) em `public/models/battle_mage.glb`:**
@@ -70,10 +73,19 @@ npm run build
 - `src/game/hud.ts` + `src/styles/hud.css` — Interface de fantasia inspirada no *OoT 3D*
 - `src/game/audio.ts` — Efeitos sonoros sintetizados
 - `src/game/assetLoader.ts` — Carregador `.glb` e extrator de marcadores do Blender
+- `src/game/skinFix.ts` — Corrige na carga os pesos do Mixamo que prendem o manto/casaco nos braços
+
+### Debug de pose
+Abra o jogo com `?debug` na URL (ex.: `http://localhost:5173/?debug`) e, no console do navegador:
+- `__mage.clips()` lista as animações; `__mage.pose('Slash1', 0.4)` congela o clip em 40%
+- `__mage.view(90, 2.6, 1.2)` câmera fixa em volta do personagem (graus: 0 frente, 90 lado, 180 costas; distância; altura)
+- `__mage.clothFix(false)` mostra os pesos originais (antes da correção do manto); `true` volta a correção
+- `__mage.hideHud()` esconde a HUD; `__mage.free()` solta a pose e a câmera
 
 ## Pendências / Próximos passos
 
-- [ ] Limpar a faixinha da lateral do casaco que estica durante o **Selo Rúnico (`Q`)** (ajustar pesos no Blender) e/ou trocar `Fishing Cast.fbx` por uma animação limpa de conjuração (`Magic Spell Casting`)
+- [x] ~~Faixa lateral do casaco/manto presa no braço no ataque e no **Selo Rúnico**~~: corrigido em código (`src/game/skinFix.ts` redistribui na carga os pesos do braço que vazaram para a roupa)
+- [ ] Trocar `Fishing Cast.fbx` por uma animação limpa de conjuração (`Magic Spell Casting`)
 - [ ] Baixar animações reais do Mixamo para substituir os fallbacks de `Idle`, `Jump`, `Dodge` e `Death` e adicionar variações de `Slash2` / `Slash3`
 - [ ] Adicionar a **capa longa assimétrica com espiral rúnica** balançando nas costas do Battle Mage (e possível toggle de capuz)
 - [ ] Modelar/gerar o **Guardião da Clareira Antiga (Boss)** no Tripo3D/Blender com animações reais
