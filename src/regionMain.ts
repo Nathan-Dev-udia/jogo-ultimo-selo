@@ -13,7 +13,8 @@ import { SpellEffects } from './game/spellEffects';
 import { ImpactFx } from './game/impactFx';
 import type { PropHit } from './game/level/props';
 import { AltarPanel, SpellBarHud } from './game/spellBarHud';
-import { BLADE_LEVELS, SPELLS, type SpellId } from './game/spellbook';
+import { BLADE_LEVELS, SLOT_KEYS, SPELL_ORDER, type SpellId } from './game/spellbook';
+import { CharacterMenu } from './game/characterMenu';
 import { ToyHeroPlayer } from './game/toy/heroPlayer';
 import { buildLevel, type LevelInteractable } from './game/level/buildLevel';
 import { createEnvironment } from './game/level/environment';
@@ -22,7 +23,7 @@ import { CLAREIRA } from './game/level/data/clareira';
 /**
  * Região jogável nova: herói em código, câmera alta e fase montada a partir de arquivo de dados.
  * Controles de ação com mira no mouse: WASD move, botão esquerdo Lâmina, botão direito Dardo,
- * Q Selo Rúnico no ponto do cursor, R Redemoinho, F Escudo, Espaço/Shift esquiva, E interagir.
+ * Q/R/F as outras magias (escolhidas no menu, tecla I ou Tab), Espaço/Shift esquiva, E interagir.
  *
  * Parâmetros de URL (úteis para teste e screenshot):
  *   ?autoplay        pula a tela inicial
@@ -32,7 +33,8 @@ import { CLAREIRA } from './game/level/data/clareira';
  *   ?sim=5           adianta 5 s em passos fixos e congela (&bot: quebra a porta e luta;
  *                    &bot=segredos: coleta tudo e evolui a espada; &bot=magias: testa as magias novas;
  *                    &bot=golpe&mira=x,z: combo de espada na direção; com &magia=selo, lança a magia;
- *                    &bot=impacto: confere quebra de objetos, escudo e onda da espada)
+ *                    &bot=impacto: confere quebra de objetos, escudo e onda da espada;
+ *                    &bot=menu: confere o menu do herói e deixa ele aberto)
  *   ?debug           expõe window.__fase no console (?debug&portas já abre as portas rúnicas)
  */
 
@@ -266,8 +268,8 @@ hud = new GameHUD(
     startSubtitle: `${CLAREIRA.subtitle}.<br/>Explore as ruínas, ache os segredos escondidos e descubra o que a porta roxa guarda.`,
     controlsHtml: `
       <div><strong>WASD</strong> Mover &nbsp;•&nbsp; <strong>Mouse</strong> Mirar</div>
-      <div><strong>Botão Esq.</strong> Lâmina &nbsp;•&nbsp; <strong>Botão Dir.</strong> Dardo &nbsp;•&nbsp; <strong>Q</strong> Selo &nbsp;•&nbsp; <strong>R</strong> e <strong>F</strong> Magias ocultas</div>
-      <div><strong>Espaço / Shift</strong> Esquiva &nbsp;•&nbsp; <strong>E</strong> Interagir &nbsp;•&nbsp; <strong>Roda</strong> Zoom</div>`,
+      <div><strong>Botão Esq.</strong> Lâmina &nbsp;•&nbsp; <strong>Botão Dir.</strong> Dardo &nbsp;•&nbsp; <strong>Q R F</strong> Magias</div>
+      <div><strong>Espaço / Shift</strong> Esquiva &nbsp;•&nbsp; <strong>E</strong> Interagir &nbsp;•&nbsp; <strong>I</strong> Menu &nbsp;•&nbsp; <strong>Roda</strong> Zoom</div>`,
     defeatSubtitle: 'Sua energia arcana volta ao Altar Rúnico. Use a esquiva para atravessar os ataques.',
   },
 );
@@ -280,6 +282,25 @@ const altarPanel = new AltarPanel(stage, player, () => {
   level.pulseAltar();
   hud.showToast(`${BLADE_LEVELS[player.bladeLevel].name}! ${BLADE_LEVELS[player.bladeLevel].description}`, 4.5);
 });
+const menu = new CharacterMenu(stage, player, () => sfx.playLockOn());
+const menuBtn = document.createElement('button');
+menuBtn.className = 'mini-pill menu-btn';
+menuBtn.textContent = 'Menu [I]';
+menuBtn.addEventListener('click', () => {
+  menuBtn.blur();
+  openMenu();
+});
+hudRoot.querySelector('.top-right-info')!.prepend(menuBtn);
+function openMenu(): void {
+  if (!canAct() || player.dead) return;
+  menu.open();
+  sfx.playLockOn();
+}
+/** Diz como usar a magia recém-aprendida: a tecla, ou o menu se a barra estiver cheia. */
+function howToUse(id: SpellId): string {
+  const slot = player.loadout.indexOf(id);
+  return slot >= 0 ? `Tecla: ${SLOT_KEYS[slot]}.` : 'Abra o menu [I] para equipar.';
+}
 try {
   if (localStorage.getItem(RETRO_STORAGE_KEY) === '1') {
     setRetroMode(true);
@@ -383,7 +404,7 @@ function interact(): void {
       if (!teaches || player.knows(teaches.spell)) return;
       player.learn(teaches.spell);
       sfx.playChestFanfare();
-      hud.showToast(teaches.message, 4.5);
+      hud.showToast(`${teaches.message} ${howToUse(teaches.spell)}`, 4.5);
     });
   } else if (it.kind === 'chest' && it.marker?.type === 'chest' && !it.used) {
     if (it.marker.reward === 'reliquia' && boss && boss.alive) {
@@ -397,8 +418,10 @@ function interact(): void {
     else if (it.marker.reward === 'escudo') {
       player.learn('escudo');
       player.essences += 2;
-    } else player.grantRelic();
-    hud.showToast(it.marker.message, 4.5);
+    } else if (it.marker.reward === 'botas') player.grantItem('botas');
+    else player.grantRelic();
+    const extra = it.marker.reward === 'escudo' ? howToUse('escudo') : it.marker.reward === 'dardoTriplo' ? '' : 'Equipe no menu [I].';
+    hud.showToast(`${it.marker.message} ${extra}`, 4.5);
   }
 }
 
@@ -433,18 +456,24 @@ function moveDir(): THREE.Vector3 {
   return v.lengthSq() > 0 ? v.normalize() : v;
 }
 
-const canAct = (): boolean => gameStarted && !defeatShown && !dialogOpen && !altarPanel.isOpen && !cam.isFocusing;
+const canAct = (): boolean => gameStarted && !defeatShown && !dialogOpen && !altarPanel.isOpen && !menu.isOpen && !cam.isFocusing;
 
 function castSpell(id: SpellId): void {
   if (!canAct()) return;
-  if (!player.knows(id)) {
-    hud.showToast(`Espaço vazio. A magia da tecla ${SPELLS[id].keyLabel} está escondida em algum canto da região.`, 2.6);
-    return;
-  }
   if (id === 'dardo') player.tryCrystalDart(aim(), activeEnemies());
   else if (id === 'selo') player.tryRuneSeal(aim());
   else if (id === 'redemoinho') player.tryVortex(aim());
   else player.tryShield();
+}
+
+/** Lança a magia que o jogador pôs neste espaço da barra. */
+function castSlot(slot: number): void {
+  const id = player.loadout[slot];
+  if (id) castSpell(id);
+  else if (canAct()) {
+    const spare = SPELL_ORDER.some((s) => player.knows(s) && !player.loadout.includes(s));
+    hud.showToast(spare ? 'Espaço vazio. Abra o menu [I] para escolher uma magia.' : 'Espaço vazio. Ainda há magias escondidas nesta região.', 2.6);
+  }
 }
 
 window.addEventListener('keydown', (e) => {
@@ -465,14 +494,22 @@ window.addEventListener('keydown', (e) => {
     else if (e.code === 'Escape') altarPanel.close();
     return;
   }
+  if (menu.isOpen) {
+    menu.onKey(e.code);
+    return;
+  }
   switch (e.code) {
+    case 'KeyI':
+    case 'Tab':
+      openMenu();
+      break;
     case 'Space':
     case 'ShiftLeft':
     case 'ShiftRight':
       if (canAct()) player.tryDodge(moveDir(), aim());
       break;
     case 'KeyQ':
-      castSpell('selo');
+      castSlot(1);
       break;
     case 'KeyJ':
     case 'Digit1':
@@ -480,17 +517,17 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyK':
     case 'Digit2':
-      castSpell('dardo');
+      castSlot(0);
       break;
     case 'KeyE':
       interact();
       break;
     case 'KeyR':
       if (defeatShown) respawn();
-      else castSpell('redemoinho');
+      else castSlot(2);
       break;
     case 'KeyF':
-      castSpell('escudo');
+      castSlot(3);
       break;
     case 'KeyH':
       hud.toggleControlsHelp();
@@ -525,7 +562,7 @@ canvas.addEventListener('mousedown', (e) => {
   if (!canAct()) return;
   updateAim();
   if (e.button === 0) player.tryArcaneSlash(aim());
-  else if (e.button === 2) castSpell('dardo');
+  else if (e.button === 2) castSlot(0);
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener(
@@ -572,7 +609,7 @@ let elapsed = 0;
 function step(rawDt: number): void {
   const frozen = cam.consumeHitstop(rawDt);
   // Lendo ou forjando a espada: o mundo espera
-  const paused = dialogOpen || altarPanel.isOpen;
+  const paused = dialogOpen || altarPanel.isOpen || menu.isOpen;
   const dt = paused ? 0 : frozen ? rawDt * 0.08 : rawDt;
   elapsed += dt;
 
@@ -639,7 +676,8 @@ function step(rawDt: number): void {
   }
   let prompt: string | null = nearest ? nearest.label : null;
   if (!prompt && acting && level.closedDoorNear(player.position, 5.5)) prompt = CLAREIRA.runeDoorHint;
-  hud.setPrompt(dialogOpen ? null : prompt, nearest ? 'E' : 'Q');
+  const sealSlot = player.loadout.indexOf('selo'); // fora da barra: a dica aponta para o menu
+  hud.setPrompt(dialogOpen ? null : prompt, nearest ? 'E' : sealSlot >= 0 ? SLOT_KEYS[sealSlot] : 'I');
 
   // Mira no chão: o Selo mostra onde vai cair (limitado ao alcance)
   aimMesh.visible = acting && hasAim && !player.dead;
@@ -661,6 +699,7 @@ function step(rawDt: number): void {
     false,
   );
   spellBar.update(player);
+  menuBtn.classList.toggle('news', menu.hasNews);
 }
 
 function frame(now: number): void {
@@ -669,6 +708,7 @@ function frame(now: number): void {
   const rawDt = THREE.MathUtils.clamp((now - last) / 1000, 0, 0.05);
   last = now;
   if (!simulated) step(rawDt);
+  menu.renderPortrait(renderer, rawDt);
   renderer.render(scene, cam.camera);
 }
 
@@ -747,6 +787,68 @@ function testSwing(seconds: number): void {
   console.info('[sim]', JSON.stringify({ particulas: fx.activeBits, quebraveis: level.breakablesLeft(), mana: Math.round(player.mana), pos: player.position.toArray().map((v) => +v.toFixed(1)) }));
 }
 
+/** Confere o menu pelos mesmos cliques e teclas do jogador e o efeito de cada item. */
+function testMenu(): void {
+  const out: Record<string, unknown> = {};
+  const card = (key: string): HTMLElement => stage.querySelector<HTMLElement>(`.char-menu [data-key="${key}"]`)!;
+  const press = (code: string): void => void window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+  const bar = (): string => player.loadout.map((s) => s ?? '-').join(' ');
+  out.botaoAbre = (menuBtn.click(), menu.isOpen);
+  card('redemoinho').click();
+  out.ocultaNaoEquipa = bar();
+  press('Escape');
+  player.learn('redemoinho');
+  player.learn('escudo');
+  out.aprendeu = bar();
+  out.temNovidade = menu.hasNews;
+  press('KeyI');
+  const t0 = elapsed;
+  step(1 / 60);
+  out.mundoParado = elapsed === t0;
+  card('slot0').click();
+  card('escudo').click();
+  out.troca = bar();
+  card('escudo').click();
+  out.tira = bar();
+  card('dardo').dispatchEvent(new MouseEvent('mouseenter'));
+  press('KeyR');
+  out.teclaR = bar();
+  card('redemoinho').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  out.botaoDireito = bar();
+  card('botas').click();
+  out.itemOculto = player.equippedItem;
+  press('KeyI');
+  out.fechou = !menu.isOpen && !menu.hasNews;
+  // Lança pelo teclado o que ficou em cada espaço
+  player.mana = 100;
+  press('KeyR');
+  out.manaDepoisDoDardoNoR = Math.round(player.mana);
+  // Efeito dos itens: vigor da esquiva, distância corrida em 1 s e recarga
+  player.grantItem('botas');
+  player.grantRelic();
+  for (const id of ['espiral', 'botas', 'reliquia'] as const) {
+    player.resetAtSpawn(level.spawnPoint);
+    player.equipItem(id);
+    botMove = new THREE.Vector3();
+    for (let i = 0; i < 600; i++) step(1 / 60);
+    player.tryDodge(new THREE.Vector3(0, 0, 1), null);
+    const vigor = Math.round(player.maxStamina - player.stamina);
+    for (let i = 0; i < 90; i++) step(1 / 60);
+    const z = player.position.z;
+    botMove = new THREE.Vector3(0, 0, -1);
+    for (let i = 0; i < 30; i++) step(1 / 60);
+    const andou = +(z - player.position.z).toFixed(2);
+    botMove = new THREE.Vector3();
+    castSpell('selo');
+    out[id] = { vigor, andou, recargaSelo: +(player.cooldownRatio('selo') * 100).toFixed() + '%' };
+    for (let i = 0; i < 120; i++) step(1 / 60);
+  }
+  player.equipItem('botas');
+  press('KeyI');
+  card('selo').focus();
+  console.info('[sim]', JSON.stringify(out));
+}
+
 /** Confere em números: quebrar objetos, mana de volta, escudo bloqueando e dano da espada por nível. */
 function testImpact(): void {
   const run = (s: number): void => {
@@ -812,6 +914,7 @@ function runSimulation(seconds: number, bot: boolean): void {
   simulated = true;
   if (params.get('bot') === 'golpe') return testSwing(seconds);
   if (params.get('bot') === 'impacto') return testImpact();
+  if (params.get('bot') === 'menu') return testMenu();
   if (params.get('bot') === 'segredos') return collectSecrets();
   if (params.get('bot') === 'magias') return testSpells(seconds);
   let bossDefeatedAt = -1;

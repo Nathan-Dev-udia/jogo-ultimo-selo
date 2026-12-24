@@ -1,4 +1,4 @@
-import { BLADE_LEVELS, SPELLS, SPELL_ORDER, type SpellId } from './spellbook';
+import { BLADE_LEVELS, SLOT_KEYS, SPELLS, type SpellId } from './spellbook';
 
 /** O que a barra e o painel do Altar precisam saber do herói. */
 export interface SpellBarSource {
@@ -7,18 +7,19 @@ export interface SpellBarSource {
   hasRelic: boolean;
   bladeLevel: number;
   shieldCharges: number;
-  knows(id: SpellId): boolean;
+  readonly loadout: ReadonlyArray<SpellId | null>;
   cooldownRatio(id: SpellId): number;
   bladeBlocker(): string | null;
 }
 
-const svg = (inner: string, color: string): string =>
+export const svg = (inner: string, color: string): string =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${inner}</svg>`;
-const SWORD_ICON = '<path d="M20 4 L10 14 M20 4 L18 10 L11 16 M20 4 L14 6 L8 13 M6 12 L12 18 M9 15 L4 20"/>';
+export const SWORD_ICON = '<path d="M20 4 L10 14 M20 4 L18 10 L11 16 M20 4 L14 6 L8 13 M6 12 L12 18 M9 15 L4 20"/>';
 
-/** Barra das regiões: a espada (padrão, sem custo) separada das 4 magias. */
+/** Barra das regiões: a espada (padrão, sem custo) separada dos 4 espaços de magia. */
 export class SpellBarHud {
-  private readonly slots = new Map<SpellId, { el: HTMLElement; cd: HTMLElement; known: boolean | null }>();
+  /** shown: magia desenhada no espaço (undefined = ainda não desenhou). */
+  private readonly slots: Array<{ el: HTMLElement; cd: HTMLElement | null; shown: SpellId | null | undefined }> = [];
   private readonly swordLevel: HTMLElement;
   private readonly badge: HTMLElement;
 
@@ -32,11 +33,11 @@ export class SpellBarHud {
         <div class="sb-key">Botão Esq.</div>
       </div>
       <div class="sb-divider"></div>`;
-    for (const id of SPELL_ORDER) {
+    for (let i = 0; i < SLOT_KEYS.length; i++) {
       const el = document.createElement('div');
       el.className = 'sb-slot';
       bar.appendChild(el);
-      this.slots.set(id, { el, cd: el, known: null });
+      this.slots.push({ el, cd: null, shown: undefined });
     }
     parent.appendChild(bar);
     this.swordLevel = bar.querySelector('.sb-level')!;
@@ -46,25 +47,25 @@ export class SpellBarHud {
 
   public update(src: SpellBarSource): void {
     this.swordLevel.textContent = 'I'.repeat(src.bladeLevel + 1);
-    for (const id of SPELL_ORDER) {
-      const slot = this.slots.get(id)!;
-      const def = SPELLS[id];
-      const known = src.knows(id);
-      if (known !== slot.known) {
-        const discovered = slot.known === false && known;
-        slot.known = known;
-        slot.el.className = `sb-slot${known ? '' : ' locked'}${discovered ? ' discovered' : ''}`;
-        slot.el.innerHTML = known
+    this.slots.forEach((slot, i) => {
+      const id = src.loadout[i];
+      const def = id ? SPELLS[id] : null;
+      if (id !== slot.shown) {
+        // Pula quando um espaço vazio ganha magia durante o jogo
+        const filled = slot.shown === null && def !== null;
+        slot.shown = id;
+        slot.el.className = `sb-slot${def ? '' : ' locked'}${filled ? ' discovered' : ''}`;
+        slot.el.innerHTML = def
           ? `<span class="sb-cost">${def.mana}</span><div class="sb-icon">${svg(def.icon, def.color)}</div>
-             <div class="sb-name">${def.name}</div><div class="sb-key">${def.keyLabel}</div><div class="sb-cd"></div>`
-          : `<div class="sb-icon sb-unknown">?</div><div class="sb-name">Oculta</div><div class="sb-key">${def.keyLabel}</div>`;
-        if (known) slot.cd = slot.el.querySelector('.sb-cd')!;
-        if (known && id === 'escudo') slot.el.appendChild(this.badge);
+             <div class="sb-name">${def.name}</div><div class="sb-key">${SLOT_KEYS[i]}</div><div class="sb-cd"></div>`
+          : `<div class="sb-icon sb-unknown">+</div><div class="sb-name">Vazio</div><div class="sb-key">${SLOT_KEYS[i]}</div>`;
+        slot.cd = slot.el.querySelector('.sb-cd');
+        if (id === 'escudo') slot.el.appendChild(this.badge);
       }
-      if (!known) continue;
+      if (!id || !def || !slot.cd) return;
       slot.cd.style.height = `${src.cooldownRatio(id) * 100}%`;
       slot.el.classList.toggle('no-mana', src.mana < def.mana);
-    }
+    });
     this.badge.textContent = src.shieldCharges > 0 ? '◆'.repeat(src.shieldCharges) : '';
   }
 }

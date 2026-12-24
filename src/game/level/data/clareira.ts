@@ -55,7 +55,7 @@ export const CLAREIRA: LevelData = {
     '    ..........T...::............o     ',
     '     ...T...o....:::............      ',
     '     ..........vF.::,Fu..T......      ',
-    '      o....T....======.......T...     ',
+    '      o....T....======.......T.7.     ',
     '       ......,..====A=..o.,T....      ',
     '      H.........==P===,.......H       ',
     '       .........======........H       ',
@@ -75,7 +75,7 @@ export const CLAREIRA: LevelData = {
         'Quando os Selos se calaram, os magos foram embora. Mas deixaram as portas trancadas para quem soubesse a magia certa.',
         'A espiral na pedra começa a girar sob os seus dedos. O vento do mar aprende o seu nome.',
       ],
-      teaches: { spell: 'redemoinho', message: 'Nova magia: Redemoinho [R]! Puxa os inimigos para o centro.' },
+      teaches: { spell: 'redemoinho', message: 'Nova magia: Redemoinho! Puxa os inimigos para o centro.' },
     },
     '3': {
       type: 'lore',
@@ -99,7 +99,13 @@ export const CLAREIRA: LevelData = {
       type: 'chest',
       reward: 'escudo',
       label: 'Abrir o Baú Antigo',
-      message: 'Nova magia: Escudo de Cristal [F]! Três cristais bloqueiam os próximos golpes. +2 Essências',
+      message: 'Nova magia: Escudo de Cristal! Três cristais bloqueiam os próximos golpes. +2 Essências',
+    },
+    '7': {
+      type: 'chest',
+      reward: 'botas',
+      label: 'Abrir o Baú Antigo',
+      message: 'Novo item: Botas do Vento! Corrida mais rápida e esquiva mais leve.',
     },
     '5': {
       type: 'chest',

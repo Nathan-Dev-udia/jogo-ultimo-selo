@@ -7,6 +7,7 @@ import type { PlayerHudSnapshot } from '../player';
 import { ToyHero } from './hero';
 import type { HeroAnimName } from './poses';
 import type { Expression } from './toyTextures';
+import { ITEMS, type ItemDef, type ItemId } from '../items';
 import { SwordTrail } from './swordTrail';
 import { BLADE_LEVELS, SHIELD, SPELLS, type SpellId } from '../spellbook';
 
@@ -65,6 +66,18 @@ function angleDiff(a: number, b: number): number {
   return d;
 }
 
+/** Tamanho e brilho da espada em cada nível (usado também no retrato do menu). */
+export function applyBladeLook(hero: ToyHero, level: number): void {
+  const lv = BLADE_LEVELS[level];
+  const sword = hero.root.getObjectByName('sword');
+  sword?.scale.setScalar(lv.scale);
+  sword?.traverse((o) => {
+    const m = (o as THREE.Mesh).material;
+    // Só a lâmina de cristal é translúcida; cabo e guarda ficam como estão
+    if (level > 0 && m instanceof THREE.MeshStandardMaterial && m.transparent) m.emissive.set(lv.glow);
+  });
+}
+
 export class ToyHeroPlayer {
   public readonly root = new THREE.Group();
   public readonly hero = new ToyHero();
@@ -91,6 +104,10 @@ export class ToyHeroPlayer {
   public shieldCharges = 0;
   private shieldTime = 0;
   private readonly known = new Set<SpellId>(Object.values(SPELLS).filter((s) => s.starter).map((s) => s.id));
+  /** Magia de cada espaço da barra (mesma ordem de SLOT_KEYS). */
+  public readonly loadout: Array<SpellId | null> = ['dardo', 'selo', null, null];
+  public equippedItem: ItemId | null = 'espiral';
+  private readonly items = new Set<ItemId>(['espiral']);
   private readonly cooldowns: Record<SpellId, number> = { dardo: 0, selo: 0, redemoinho: 0, escudo: 0 };
   private readonly shieldRing = new THREE.Group();
 
@@ -223,10 +240,38 @@ export class ToyHeroPlayer {
     return this.known.has(id);
   }
 
+  /** Aprende e já põe no primeiro espaço vazio. */
   public learn(id: SpellId): void {
     this.known.add(id);
+    const free = this.loadout.indexOf(null);
+    if (free >= 0 && !this.loadout.includes(id)) this.loadout[free] = id;
     this.mana = this.maxMana;
     this.celebrate();
+  }
+
+  /** Põe a magia num espaço; se ela já estava em outro, os dois trocam. */
+  public assignSpell(slot: number, id: SpellId | null): void {
+    if (id && !this.known.has(id)) return;
+    const from = id ? this.loadout.indexOf(id) : -1;
+    if (from >= 0) this.loadout[from] = this.loadout[slot];
+    this.loadout[slot] = id;
+  }
+
+  public hasItem(id: ItemId): boolean {
+    return this.items.has(id);
+  }
+
+  public equipItem(id: ItemId | null): void {
+    if (id === null || this.items.has(id)) this.equippedItem = id;
+  }
+
+  public grantItem(id: ItemId): void {
+    this.items.add(id);
+    this.celebrate();
+  }
+
+  private get item(): Partial<ItemDef> {
+    return this.equippedItem ? ITEMS[this.equippedItem] : {};
   }
 
   public cooldownRatio(id: SpellId): number {
@@ -248,13 +293,7 @@ export class ToyHeroPlayer {
     const lv = BLADE_LEVELS[this.bladeLevel];
     this.essences -= lv.cost;
     this.trail.setColor(lv.glow);
-    const sword = this.hero.root.getObjectByName('sword');
-    sword?.scale.setScalar(lv.scale);
-    sword?.traverse((o) => {
-      const m = (o as THREE.Mesh).material;
-      // Só a lâmina de cristal é translúcida; cabo e guarda ficam como estão
-      if (m instanceof THREE.MeshStandardMaterial && m.transparent) m.emissive.set(lv.glow);
-    });
+    applyBladeLook(this.hero, this.bladeLevel);
     this.celebrate();
     return true;
   }
@@ -264,7 +303,7 @@ export class ToyHeroPlayer {
     const def = SPELLS[id];
     if (this.dead || this.busy || !this.known.has(id) || this.cooldowns[id] > 0 || this.mana < def.mana) return false;
     this.mana -= def.mana;
-    this.cooldowns[id] = def.cooldown;
+    this.cooldowns[id] = def.cooldown * (this.item.cooldownScale ?? 1);
     this.combatTimer = 4;
     this.setState('cast', castTime);
     this.speed = 0;
@@ -299,7 +338,7 @@ export class ToyHeroPlayer {
   public grantRelic(): void {
     this.hasRelic = true;
     this.essences += 5;
-    this.celebrate();
+    this.grantItem('reliquia');
   }
 
   private celebrate(): void {
@@ -384,8 +423,9 @@ export class ToyHeroPlayer {
     // Dá para cancelar o fim de um golpe ou magia com a esquiva
     const cancelable = (this.state === 'slash' && this.slashHitDone) || (this.state === 'cast' && this.stateTime > 0.15);
     if (this.busy && !cancelable) return;
-    if (this.stamina < MOVE.rollStamina) return;
-    this.stamina -= MOVE.rollStamina;
+    const cost = MOVE.rollStamina * (this.item.dodgeCostScale ?? 1);
+    if (this.stamina < cost) return;
+    this.stamina -= cost;
     this.pivot.rotation.set(0, 0, 0);
     if (moveDir.lengthSq() > 0.05) this.yaw = yawOf(moveDir.x, moveDir.z);
     else this.facePoint(aim);
@@ -495,6 +535,7 @@ export class ToyHeroPlayer {
 
     const hasMove = moveDir.lengthSq() > 0.01;
     const move = moveDir.clone();
+    const runSpeed = MOVE.runSpeed * (this.item.speedScale ?? 1);
     if (hasMove) move.normalize();
     const p = this.stateDuration > 0 ? Math.min(1, this.stateTime / this.stateDuration) : 0;
     let lift = 0;
@@ -545,7 +586,7 @@ export class ToyHeroPlayer {
           const diff = angleDiff(this.yaw, want);
           const rate = this.speed < 1.5 ? MOVE.turnRateStill : MOVE.turnRate;
           this.yaw += THREE.MathUtils.clamp(diff, -rate * dt, rate * dt);
-          this.speed = Math.min(MOVE.runSpeed, this.speed + MOVE.accel * dt);
+          this.speed = Math.min(runSpeed, this.speed + MOVE.accel * dt);
           // Anda na direção pedida (resposta imediata), o corpo acompanha girando
           this.velocity.copy(move).multiplyScalar(this.speed);
         } else {
@@ -561,7 +602,7 @@ export class ToyHeroPlayer {
     if (this.state !== 'free' && this.state !== 'dead' && this.stateDuration > 0 && this.stateTime >= this.stateDuration) {
       const prev = this.state;
       this.setState('free', 0);
-      if (prev === 'roll') this.speed = hasMove ? MOVE.runSpeed : 2;
+      if (prev === 'roll') this.speed = hasMove ? runSpeed : 2;
     }
 
     // Empurrão (dano) que vai sumindo
@@ -653,7 +694,7 @@ export class ToyHeroPlayer {
       hitAny = true;
     }
     if (hitAny) {
-      this.addMana(spin ? 14 : 9);
+      this.addMana((spin ? 14 : 9) + (this.item.manaOnHit ?? 0));
       this.sfx.playHit(spin);
       this.callbacks.onHitImpact(spin);
     }

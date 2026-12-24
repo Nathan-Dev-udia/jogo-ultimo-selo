@@ -26,7 +26,9 @@ export type ChestReward =
   /** Relíquia do santuário: recompensa do chefe secreto. */
   | 'reliquia'
   /** Ensina o Escudo de Cristal. */
-  | 'escudo';
+  | 'escudo'
+  /** Item: Botas do Vento. */
+  | 'botas';
 
 export type MarkerDef =
   | { type: 'chest'; reward: ChestReward; label: string; message: string; golden?: boolean }

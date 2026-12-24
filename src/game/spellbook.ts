@@ -9,8 +9,10 @@ export type SpellId = 'dardo' | 'selo' | 'redemoinho' | 'escudo';
 export interface SpellDef {
   id: SpellId;
   name: string;
-  /** Texto da tecla mostrado na barra. */
-  keyLabel: string;
+  /** Uma linha, mostrada no menu do herói. */
+  description: string;
+  /** Pista mostrada enquanto a magia não foi achada. */
+  hint: string;
   mana: number;
   cooldown: number;
   color: string;
@@ -24,7 +26,8 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   dardo: {
     id: 'dardo',
     name: 'Dardo',
-    keyLabel: 'Botão Dir.',
+    description: 'Cristal rápido que persegue o inimigo sob o cursor.',
+    hint: '',
     mana: 14,
     cooldown: 0.42,
     color: '#7cc8ff',
@@ -34,7 +37,8 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   selo: {
     id: 'selo',
     name: 'Selo',
-    keyLabel: 'Q',
+    description: 'Explosão no ponto do cursor. Também quebra portas rúnicas.',
+    hint: '',
     mana: 34,
     cooldown: 2.6,
     color: '#c79bff',
@@ -44,7 +48,8 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   redemoinho: {
     id: 'redemoinho',
     name: 'Redemoinho',
-    keyLabel: 'R',
+    description: 'Puxa os inimigos para o centro e fere aos poucos.',
+    hint: 'Uma pedra antiga olha o mar, a oeste.',
     mana: 28,
     cooldown: 7,
     color: '#5fe0d6',
@@ -54,7 +59,8 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   escudo: {
     id: 'escudo',
     name: 'Escudo',
-    keyLabel: 'F',
+    description: 'Três cristais giram em volta de você; cada um bloqueia um golpe.',
+    hint: 'Há um corredor escondido atrás do santuário, a noroeste.',
     mana: 26,
     cooldown: 12,
     color: '#a9d4ff',
@@ -62,7 +68,9 @@ export const SPELLS: Record<SpellId, SpellDef> = {
     icon: '<path d="M12 3 L20 7 V12 C20 17 16 20 12 22 C8 20 4 17 4 12 V7 Z M12 8 L15 12 L12 16 L9 12 Z"/>',
   },
 };
-/** Ordem dos espaços na barra. */
+/** Teclas dos quatro espaços da barra; o jogador escolhe no menu que magia vai em cada um. */
+export const SLOT_KEYS = ['Botão Dir.', 'Q', 'R', 'F'] as const;
+/** Ordem das magias no menu. */
 export const SPELL_ORDER: SpellId[] = ['dardo', 'selo', 'redemoinho', 'escudo'];
 
 export const VORTEX = { radius: 4.2, duration: 2.6, tick: 0.4, damage: 9, pull: 5.5, bossPull: 0.8 };
