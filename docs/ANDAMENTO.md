@@ -6,7 +6,7 @@
 
 A primeira fatia jogável está quase completa. A região **Clareira das Ruínas** roda em `/fase.html`, toda em código. O protótipo antigo continua em `/`, sem nada apagado.
 
-O trabalho da região nova (fase, monstros, magias e impacto) está no git, na branch `regiao-clareira`.
+O trabalho da região nova (fase, monstros, magias e impacto) está no git, na `main` (única branch do projeto).
 
 ### Pronto
 - Câmera alta, kit de peças e fase montada por arquivo de dados
