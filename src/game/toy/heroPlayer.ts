@@ -482,7 +482,7 @@ export class ToyHeroPlayer {
     const dir = this.facing.clone();
     if (target) {
       const to = target.position.clone().add(new THREE.Vector3(0, target.centerHeight, 0)).sub(origin);
-      dir.copy(to.normalize());
+      if (to.lengthSq() > 0.0001) dir.copy(to.normalize());
     }
     if (this.crystalUpgraded) {
       const up = new THREE.Vector3(0, 1, 0);

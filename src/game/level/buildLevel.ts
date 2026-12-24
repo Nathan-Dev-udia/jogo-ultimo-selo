@@ -38,7 +38,7 @@ import {
  * peças do kit para cada célula e devolve colisões, pontos de interesse e a física do chão.
  */
 
-export type InteractKind = 'altar' | 'chest' | 'lore';
+export type InteractKind = 'altar' | 'chest' | 'lore' | 'secretExit';
 
 export interface LevelInteractable {
   kind: InteractKind;
@@ -165,6 +165,7 @@ export function buildLevel(data: LevelData, seed = 1): BuiltLevel {
   const banners: BannerCloth[] = [];
   const chests: Chest[] = [];
   const doors: RuneDoor[] = [];
+  const secretPortals: Array<{ ring: THREE.Mesh; core: THREE.Mesh; glow: THREE.Mesh }> = [];
   let altarGlow: AltarGlow | null = null;
 
   // Geometrias/materiais compartilhados das peças dinâmicas
@@ -340,6 +341,53 @@ export function buildLevel(data: LevelData, seed = 1): BuiltLevel {
             group.add(chest.group);
             colliders.push({ x, z, radius: 0.75 });
             interactables.push({ kind: 'chest', label: marker.label, position: new THREE.Vector3(x, 0, z), radius: 2.2, used: false, marker, chest });
+          } else if (marker.type === 'secretExit') {
+            // Marco secreto no chão: base de pedra lavanda + espiral rúnica dourada/ciano
+            const pedGeo = new THREE.CylinderGeometry(1.15, 1.35, 0.24, 10);
+            batch.add(pedGeo, 'stone1', x, 0.12, z, 0, 0, 0, 1, 1, 1, true);
+            const ringGeo = new THREE.TorusGeometry(0.92, 0.09, 10, 28);
+            ringGeo.rotateX(Math.PI / 2);
+            const ringMat = new THREE.MeshStandardMaterial({
+              color: '#ffe066',
+              emissive: '#e0ad3a',
+              emissiveIntensity: 0.75,
+              roughness: 0.3,
+              metalness: 0.2,
+            });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.position.set(x, 0.36, z);
+            group.add(ring);
+
+            const coreGeo = new THREE.PlaneGeometry(1.9, 1.9);
+            coreGeo.rotateX(-Math.PI / 2);
+            const coreMat = new THREE.MeshBasicMaterial({
+              map: mats.runeTex,
+              color: '#5fe0d6',
+              transparent: true,
+              opacity: 0.9,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+            });
+            const core = new THREE.Mesh(coreGeo, coreMat);
+            core.position.set(x, 0.27, z);
+            group.add(core);
+
+            const glowGeo = new THREE.CylinderGeometry(0.65, 0.92, 2.2, 16, 1, true);
+            const glowMat = new THREE.MeshBasicMaterial({
+              color: '#ffd966',
+              transparent: true,
+              opacity: 0.18,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+              side: THREE.DoubleSide,
+            });
+            const glow = new THREE.Mesh(glowGeo, glowMat);
+            glow.position.set(x, 1.3, z);
+            group.add(glow);
+
+            disposables.push(ringGeo, ringMat, coreGeo, coreMat, glowGeo, glowMat);
+            secretPortals.push({ ring, core, glow });
+            interactables.push({ kind: 'secretExit', label: marker.label, position: new THREE.Vector3(x, 0, z), radius: 2.4, used: false, marker });
           } else {
             if (marker.style === 'mural') {
               muralPanel(batch, x, z, S);
@@ -513,6 +561,11 @@ export function buildLevel(data: LevelData, seed = 1): BuiltLevel {
       for (const b of banners) b.update(elapsed);
       for (const ch of chests) ch.update(dt, elapsed);
       altarGlow?.update(dt, elapsed);
+      for (const sp of secretPortals) {
+        sp.core.rotation.z = elapsed * 0.9;
+        sp.ring.position.y = 0.36 + Math.sin(elapsed * 2.4) * 0.05;
+        sp.glow.scale.set(1 + Math.sin(elapsed * 3.1) * 0.06, 1, 1 + Math.sin(elapsed * 3.1) * 0.06);
+      }
       let opened = false;
       for (const d of doors) if (d.update(dt, elapsed)) opened = true;
       torchLights.update(torchPositions, focus, elapsed);

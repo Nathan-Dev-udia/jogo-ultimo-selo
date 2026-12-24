@@ -10,7 +10,7 @@ Um RPG de ação e exploração **para todas as idades**, feito **100% em códig
 
 🤖 **Usando agentes de IA (Antigravity etc.)?** As regras do projeto estão em [AGENTS.md](AGENTS.md), lido automaticamente pelo Antigravity.
 
-> **Momento atual:** a primeira região nova (Clareira das Ruínas) já é jogável em `/fase.html`; o protótipo antigo continua em `/`. Situação, próximas etapas e pendências: [docs/ANDAMENTO.md](docs/ANDAMENTO.md). Ideia de história: [docs/HISTORIA.md](docs/HISTORIA.md).
+> **Momento atual:** o **Mapa-Mundo de Aurora** abre direto em `/` (`/src/worldMapMain.ts`) e a primeira região (**Clareira das Ruínas**, expandida e com passagem secreta) roda em `/fase.html`; o protótipo antigo continua em `/prototipo.html`. Situação, próximas etapas e pendências: [docs/ANDAMENTO.md](docs/ANDAMENTO.md). Ideia de história: [docs/HISTORIA.md](docs/HISTORIA.md).
 
 ---
 
@@ -105,9 +105,10 @@ Abra o endereço mostrado no terminal (por padrão `http://localhost:5173`) e cl
 
 - Já tem o projeto? Use `git pull` e rode `npm install` de novo (o `node_modules` não fica no git: cada sistema instala o seu).
 
-### Região nova (fase em código)
+### Mapa-Mundo e região nova (em código)
 
-- `http://localhost:5173/fase.html`: a **Clareira das Ruínas** montada pelo kit de peças, com o herói em código
+- `http://localhost:5173/`: **Mapa-Mundo de Aurora** (estilo *Super Mario World* / *Sea of Stars*), com regiões abertas, a barreira roxa das Torres Rúnicas (abre com a Relíquia do Guardião) e a **Ilhota do Eco** escondida sob nuvens (revelada pelo Arco das Marés secreto na Clareira)
+- `http://localhost:5173/fase.html`: a **Clareira das Ruínas** expandida (~50×50 células), montada pelo kit de peças, com o herói em código e botão para voltar ao Mapa-Mundo
 - Segredos da fase: baú escondido a leste (atrás das árvores, Dardo Triplo), pedra de inscrição no mirante oeste (Redemoinho), baú no corredor a noroeste, atrás do muro do santuário (Escudo), baú a sudeste, perto do começo (Botas do Vento) e a porta rúnica roxa ao norte (quebra com o Selo Rúnico [Q]) que guarda o Guardião, o mural e o baú dourado
 - Para teste: `?autoplay` pula a tela inicial, `?at=x,z` começa num ponto, `?zoom=40` afasta a câmera, `?debug&portas` já abre as portas rúnicas, `?semhud` esconde a HUD, `?autoplay&at=2,-14&sim=28&bot` roda um robô que quebra a porta, luta com o chefe e mostra o resultado no console
 - Outros robôs (com `?autoplay&sim=1`): `&bot=menu` confere o menu e deixa ele aberto, `&bot=tempo` confere o tempo parado, a roda e a armadura (`&foto=roda`, `&foto=mira` ou `&foto=armadura` param na tela para ver), `&bot=segredos` coleta tudo e evolui a espada (`&painel` deixa o painel do altar aberto), `&bot=impacto&at=-16.9,-11` confere quebra de objetos, escudo e dano da espada em números, `&bot=golpe&mira=1,0` congela um golpe para foto (`&magia=selo` lança uma magia no lugar; `sim=0.33` escolhe o instante), `&bot=magias&at=1,-1&sim=2` testa Redemoinho e Escudo contra os golems
@@ -169,7 +170,7 @@ Abra o endereço mostrado no terminal (por padrão `http://localhost:5173`) e cl
 
 ### Debug de pose
 
-Abra o jogo com `?debug` na URL (ex.: `http://localhost:5173/?debug`) e, no console do navegador:
+Abra o jogo com `?debug` na URL do protótipo (ex.: `http://localhost:5173/prototipo.html?debug`) e, no console do navegador:
 
 - `__mage.clips()` lista as animações; `__mage.pose('Slash1', 0.4)` congela o clip em 40%
 - `__mage.view(90, 2.6, 1.2)` câmera fixa em volta do personagem (graus: 0 frente, 90 lado, 180 costas; distância; altura)

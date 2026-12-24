@@ -32,7 +32,8 @@ export type ChestReward =
 
 export type MarkerDef =
   | { type: 'chest'; reward: ChestReward; label: string; message: string; golden?: boolean }
-  | { type: 'lore'; label: string; title: string; pages: string[]; style?: 'pedra' | 'mural'; /** Magia aprendida ao terminar de ler. */ teaches?: { spell: SpellId; message: string } };
+  | { type: 'lore'; label: string; title: string; pages: string[]; style?: 'pedra' | 'mural'; /** Magia aprendida ao terminar de ler. */ teaches?: { spell: SpellId; message: string } }
+  | { type: 'secretExit'; targetNode: string; secretKey: string; label: string; title: string; message: string };
 
 export interface LevelData {
   id: string;

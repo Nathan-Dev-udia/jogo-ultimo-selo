@@ -4,7 +4,7 @@
 
 ## Onde estamos
 
-A primeira fatia jogável está quase completa. A região **Clareira das Ruínas** roda em `/fase.html`, toda em código. O protótipo antigo continua em `/`, sem nada apagado.
+A primeira fatia jogável ganhou o **Mapa-Mundo de Aurora** em `/` e a região **Clareira das Ruínas** expandida em `/fase.html` (com passagem secreta que revela a Ilhota do Eco no mapa), tudo em código. O protótipo antigo continua em `/prototipo.html`, sem nada apagado.
 
 O trabalho da região nova (fase, monstros, magias e impacto) está no git, na `main` (única branch do projeto).
 

@@ -20,6 +20,7 @@ import { ToyHeroPlayer } from './game/toy/heroPlayer';
 import { buildLevel, type LevelInteractable } from './game/level/buildLevel';
 import { createEnvironment } from './game/level/environment';
 import { CLAREIRA } from './game/level/data/clareira';
+import { setCurrentNode, unlockRegion } from './game/progress';
 
 /**
  * Região jogável nova: herói em código, câmera alta e fase montada a partir de arquivo de dados.
@@ -83,6 +84,7 @@ const env = createEnvironment(scene);
 const level = buildLevel(CLAREIRA, 7);
 scene.add(level.group);
 setLevelPhysics(level.terrainHeight, level.resolveBounds, level.blocksShot);
+setCurrentNode('clareira');
 
 const cam = new TopDownCamera(stageSize().width / stageSize().height);
 const sfx = new SoundFX();
@@ -317,6 +319,13 @@ function queueCast(id: SpellId, at: THREE.Vector3 | null): void {
   wheel.close();
   pendingCast = { id, at, time: 0.7 };
 }
+const mapBtn = document.createElement('button');
+mapBtn.className = 'mini-pill menu-btn';
+mapBtn.textContent = 'Mapa-Mundo';
+mapBtn.addEventListener('click', () => {
+  mapBtn.blur();
+  window.location.href = './';
+});
 const menuBtn = document.createElement('button');
 menuBtn.className = 'mini-pill menu-btn';
 menuBtn.textContent = 'Menu [I]';
@@ -324,7 +333,7 @@ menuBtn.addEventListener('click', () => {
   menuBtn.blur();
   openMenu();
 });
-hudRoot.querySelector('.top-right-info')!.prepend(menuBtn);
+hudRoot.querySelector('.top-right-info')!.prepend(mapBtn, menuBtn);
 function openMenu(): void {
   if (!canAct() || player.dead) return;
   menu.open();
@@ -440,6 +449,17 @@ function interact(): void {
       sfx.playChestFanfare();
       hud.showToast(`${teaches.message} ${howToUse(teaches.spell)}`, 4.5);
     });
+  } else if (it.kind === 'secretExit' && it.marker?.type === 'secretExit') {
+    const marker = it.marker;
+    if (!it.used) {
+      it.used = true;
+      it.label = 'Caminho revelado no Mapa-Mundo';
+      unlockRegion(marker.targetNode, marker.secretKey);
+      sfx.playChestFanfare();
+      cam.addShake(0.28);
+      hud.showToast('Passagem secreta! A Ilhota do Eco apareceu no Mapa-Mundo.', 4.5);
+    }
+    openDialog(marker.title, [marker.message]);
   } else if (it.kind === 'chest' && it.marker?.type === 'chest' && !it.used) {
     if (it.marker.reward === 'reliquia' && boss && boss.alive) {
       hud.showToast('O baú está selado. O Guardião ainda vigia o santuário.', 3);
@@ -453,8 +473,11 @@ function interact(): void {
       player.learn('escudo');
       player.essences += 2;
     } else if (it.marker.reward === 'botas') player.grantItem('botas');
-    else player.grantRelic();
-    const extra = it.marker.reward === 'escudo' ? howToUse('escudo') : it.marker.reward === 'dardoTriplo' ? '' : 'Equipe no menu [I].';
+    else {
+      player.grantRelic();
+      unlockRegion('torres', 'clareira_reliquia');
+    }
+    const extra = it.marker.reward === 'escudo' ? howToUse('escudo') : it.marker.reward === 'dardoTriplo' ? '' : it.marker.reward === 'reliquia' ? '' : 'Equipe no menu [I].';
     hud.showToast(`${it.marker.message} ${extra}`, 4.5);
   }
 }

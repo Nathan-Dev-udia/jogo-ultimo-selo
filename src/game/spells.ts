@@ -36,7 +36,8 @@ interface Particle {
 interface SlashVfx {
   group: THREE.Group;
   mat: THREE.MeshBasicMaterial;
-  light: THREE.PointLight;
+  lightColor: string;
+  lightIntensity: number;
   life: number;
   maxLife: number;
   spinDir: number;
@@ -62,7 +63,7 @@ interface RuneSeal {
   pillarMat: THREE.MeshBasicMaterial;
   ring: THREE.Mesh;
   ringMat: THREE.MeshBasicMaterial;
-  light: THREE.PointLight;
+  lightIntensity: number;
   center: THREE.Vector3;
   radius: number;
   chargeTime: number;
@@ -110,6 +111,28 @@ export class SpellAndVfxSystem {
   private readonly crystalGeo = new THREE.OctahedronGeometry(0.26, 0);
   private readonly enemyOrbGeo = new THREE.IcosahedronGeometry(0.32, 0);
 
+  // Materiais compartilhados dos projéteis (evita alocar e vazar material a cada disparo)
+  private readonly dartCoreMat = new THREE.MeshBasicMaterial({ color: '#9cfaff' });
+  private readonly dartHaloMat = new THREE.MeshBasicMaterial({
+    color: '#22c7ff',
+    transparent: true,
+    opacity: 0.45,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  private readonly enemyOrbMat = new THREE.MeshBasicMaterial({ color: '#ff52b8' });
+  private readonly enemyHaloMat = new THREE.MeshBasicMaterial({
+    color: '#ff9d3b',
+    transparent: true,
+    opacity: 0.45,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+
+  // Piscina fixa de luzes: evita adicionar/remover PointLight na cena e recompilar shaders
+  private readonly lightPool: THREE.PointLight[] = [];
+  private readonly tmpLightPos = new THREE.Vector3();
+
   private particles: Particle[] = [];
   private slashes: SlashVfx[] = [];
   private projectiles: HomingProjectile[] = [];
@@ -122,6 +145,45 @@ export class SpellAndVfxSystem {
     this.pillarFade = feedback.brightWorld ? createPillarFade() : null;
     this.power = feedback.brightWorld ? 0.55 : 1;
     this.runeTex = createRuneCircleTexture('#4ff3ff', '#ffd966');
+    for (let i = 0; i < 4; i++) {
+      const l = new THREE.PointLight('#ffffff', 0, 10, 1.6);
+      this.lightPool.push(l);
+      this.scene.add(l);
+    }
+  }
+
+  private syncLights(): void {
+    let idx = 0;
+    const take = (x: number, y: number, z: number, color: string, intensity: number, distance: number, decay: number): void => {
+      if (idx >= this.lightPool.length || intensity <= 0) return;
+      const l = this.lightPool[idx++];
+      l.position.set(x, y, z);
+      l.color.set(color);
+      l.intensity = intensity;
+      l.distance = distance;
+      l.decay = decay;
+    };
+
+    for (const r of this.runeSeals) {
+      take(r.center.x, r.center.y + 1.8, r.center.z, '#52f2ff', r.lightIntensity, 15, 1.5);
+    }
+    for (const s of this.slashes) {
+      s.group.updateMatrixWorld();
+      this.tmpLightPos.set(0, 0.2, -1.7);
+      s.group.localToWorld(this.tmpLightPos);
+      take(this.tmpLightPos.x, this.tmpLightPos.y, this.tmpLightPos.z, s.lightColor, s.lightIntensity, 8, 1.8);
+    }
+    for (const p of this.projectiles) {
+      if (p.isEnemy) {
+        take(p.pos.x, p.pos.y, p.pos.z, '#ff52b8', 5, 6.5, 1.8);
+      } else {
+        take(p.pos.x, p.pos.y, p.pos.z, '#4ceeff', 4.5, 6, 1.8);
+      }
+    }
+
+    for (; idx < this.lightPool.length; idx++) {
+      this.lightPool[idx].intensity = 0;
+    }
   }
 
   public spawnBurst(
@@ -229,19 +291,17 @@ export class SpellAndVfxSystem {
       group.rotation.x = 0.15;
     }
 
-    const light = new THREE.PointLight(color, 10, 8, 1.8);
-    light.position.set(0, 0.2, -1.7);
-    group.add(light);
-
     this.scene.add(group);
     this.slashes.push({
       group,
       mat,
-      light,
+      lightColor: color,
+      lightIntensity: 10,
       life: 0,
       maxLife: comboIndex === 2 ? 0.28 : 0.21,
       spinDir: comboIndex === 1 ? -1 : 1,
     });
+    this.syncLights();
   }
 
   public spawnCrystalDart(
@@ -252,24 +312,13 @@ export class SpellAndVfxSystem {
     speed = 23,
   ): void {
     const group = new THREE.Group();
-    const coreMat = new THREE.MeshBasicMaterial({ color: '#9cfaff' });
-    const core = new THREE.Mesh(this.crystalGeo, coreMat);
+    const core = new THREE.Mesh(this.crystalGeo, this.dartCoreMat);
     core.scale.set(0.75, 0.75, 1.75);
     group.add(core);
 
-    const haloMat = new THREE.MeshBasicMaterial({
-      color: '#22c7ff',
-      transparent: true,
-      opacity: 0.45,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const halo = new THREE.Mesh(this.crystalGeo, haloMat);
+    const halo = new THREE.Mesh(this.crystalGeo, this.dartHaloMat);
     halo.scale.set(1.2, 1.2, 2.3);
     group.add(halo);
-
-    const light = new THREE.PointLight('#4ceeff', 4.5, 6, 1.8);
-    group.add(light);
 
     const pos = origin.clone();
     group.position.copy(pos);
@@ -289,6 +338,7 @@ export class SpellAndVfxSystem {
       hitRadius: 0.45,
       trailTimer: 0,
     });
+    this.syncLights();
   }
 
   public spawnEnemyOrb(
@@ -298,24 +348,11 @@ export class SpellAndVfxSystem {
     speed = 11.5,
   ): void {
     const group = new THREE.Group();
-    const orb = new THREE.Mesh(
-      this.enemyOrbGeo,
-      new THREE.MeshBasicMaterial({ color: '#ff52b8' }),
-    );
+    const orb = new THREE.Mesh(this.enemyOrbGeo, this.enemyOrbMat);
     group.add(orb);
-    const halo = new THREE.Mesh(
-      this.enemyOrbGeo,
-      new THREE.MeshBasicMaterial({
-        color: '#ff9d3b',
-        transparent: true,
-        opacity: 0.45,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
+    const halo = new THREE.Mesh(this.enemyOrbGeo, this.enemyHaloMat);
     halo.scale.setScalar(1.55);
     group.add(halo);
-    group.add(new THREE.PointLight('#ff52b8', 5, 6.5, 1.8));
 
     const pos = origin.clone();
     group.position.copy(pos);
@@ -333,6 +370,7 @@ export class SpellAndVfxSystem {
       hitRadius: 0.55,
       trailTimer: 0,
     });
+    this.syncLights();
   }
 
   public spawnRuneSeal(center: THREE.Vector3, radius = 4.6, damage = 58): void {
@@ -383,10 +421,6 @@ export class SpellAndVfxSystem {
     ring.position.set(pos.x, pos.y + 0.2, pos.z);
     this.scene.add(ring);
 
-    const light = new THREE.PointLight('#52f2ff', 8, 15, 1.5);
-    light.position.set(pos.x, pos.y + 1.8, pos.z);
-    this.scene.add(light);
-
     this.runeSeals.push({
       circle,
       circleMat,
@@ -394,7 +428,7 @@ export class SpellAndVfxSystem {
       pillarMat,
       ring,
       ringMat,
-      light,
+      lightIntensity: 8,
       center: pos,
       radius,
       chargeTime: 0.58,
@@ -403,6 +437,7 @@ export class SpellAndVfxSystem {
       damage,
       poise: 80,
     });
+    this.syncLights();
   }
 
   public spawnBossShockwave(center: THREE.Vector3, maxRadius = 11.5, damage = 24): void {
@@ -443,6 +478,11 @@ export class SpellAndVfxSystem {
     playerGroundedY: number,
     onRuneExplode?: (center: THREE.Vector3, radius: number) => void,
   ): void {
+    if (dt <= 0) {
+      this.syncLights();
+      return;
+    }
+
     // 1. Particles
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
@@ -477,7 +517,7 @@ export class SpellAndVfxSystem {
       s.group.rotation.y += dt * 9.5 * s.spinDir;
       s.group.scale.setScalar(0.85 + t * 0.35);
       s.mat.opacity = (1 - t) * 0.92;
-      s.light.intensity = 10 * (1 - t);
+      s.lightIntensity = 10 * (1 - t);
     }
 
     // 3. Projectiles (Crystal Darts & Enemy Orbs)
@@ -556,7 +596,7 @@ export class SpellAndVfxSystem {
         const eased = 1 - Math.pow(1 - t, 3);
         r.circle.scale.setScalar(0.35 + eased * 0.65);
         r.circle.rotation.y += dt * (2.5 + t * 8.0);
-        r.light.intensity = 6 + t * 14;
+        r.lightIntensity = 6 + t * 14;
         if (Math.random() < 0.45) {
           const ang = Math.random() * Math.PI * 2;
           const dist = Math.random() * r.radius * 0.85;
@@ -575,7 +615,7 @@ export class SpellAndVfxSystem {
           r.elapsed = 0;
           r.pillarMat.opacity = 0.78 * this.power;
           r.ringMat.opacity = 0.95;
-          r.light.intensity = 28 * this.power;
+          r.lightIntensity = 28 * this.power;
           this.feedback.shake(0.45);
           this.feedback.hitstop(0.055);
           onRuneExplode?.(r.center, r.radius);
@@ -599,7 +639,7 @@ export class SpellAndVfxSystem {
       } else {
         const dtAfter = r.elapsed / 0.55;
         if (dtAfter >= 1) {
-          this.scene.remove(r.circle, r.pillar, r.ring, r.light);
+          this.scene.remove(r.circle, r.pillar, r.ring);
           r.circleMat.dispose();
           r.pillarMat.dispose();
           r.ringMat.dispose();
@@ -611,7 +651,7 @@ export class SpellAndVfxSystem {
         r.ring.scale.setScalar(1 + dtAfter * r.radius * 1.45);
         r.ringMat.opacity = 0.95 * (1 - dtAfter);
         r.circleMat.opacity = 0.9 * (1 - dtAfter);
-        r.light.intensity = 28 * this.power * (1 - dtAfter);
+        r.lightIntensity = 28 * this.power * (1 - dtAfter);
       }
     }
 
@@ -638,6 +678,7 @@ export class SpellAndVfxSystem {
         }
       }
     }
+    this.syncLights();
   }
 
   public clearProjectilesAndHazards(): void {
@@ -648,6 +689,7 @@ export class SpellAndVfxSystem {
       sw.mat.dispose();
     }
     this.shockwaves = [];
+    this.syncLights();
   }
 
   public dispose(): void {
@@ -656,5 +698,10 @@ export class SpellAndVfxSystem {
     this.sparkGeo.dispose();
     this.crystalGeo.dispose();
     this.enemyOrbGeo.dispose();
+    this.dartCoreMat.dispose();
+    this.dartHaloMat.dispose();
+    this.enemyOrbMat.dispose();
+    this.enemyHaloMat.dispose();
+    for (const l of this.lightPool) this.scene.remove(l);
   }
 }

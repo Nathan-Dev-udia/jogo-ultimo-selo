@@ -1,0 +1,335 @@
+/* Estilo do Mapa-Mundo de Aurora (pergaminho, bússola, etiquetas e cartão de região). */
+
+.wm-stage {
+  position: relative;
+  overflow: hidden;
+  outline: none;
+}
+
+.wm-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.wm-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-family: 'Nunito', system-ui, sans-serif;
+  user-select: none;
+}
+
+/* Placa de pergaminho no topo esquerdo */
+.wm-title-banner {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 22px 10px 14px;
+  background: linear-gradient(180deg, #f7e9c8 0%, #ead3a4 100%);
+  border: 3px solid #9c7242;
+  border-radius: 16px;
+  box-shadow: 0 5px 0 rgba(78, 50, 24, 0.55), 0 10px 24px rgba(10, 20, 40, 0.35);
+  color: #3f2b1c;
+}
+.wm-title-emblem {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #44f2e6 0%, #158c96 65%, #0e5a68 100%);
+  border: 2.5px solid #e0ad3a;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.45);
+}
+.wm-title-emblem svg {
+  width: 28px;
+  height: 28px;
+}
+.wm-title-text h2 {
+  margin: 0;
+  font-family: 'Cinzel', serif;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.05;
+  color: #3b2616;
+  letter-spacing: 0.04em;
+}
+.wm-title-text span {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #7c5631;
+}
+
+/* Bússola no topo direito */
+.wm-compass {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #1e355e 0%, #11203d 100%);
+  border: 3px solid #e0ad3a;
+  box-shadow: 0 5px 14px rgba(8, 16, 36, 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff3c4;
+}
+.wm-compass-arrow {
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 14px solid #5fe0d6;
+  margin-bottom: 2px;
+}
+.wm-compass span {
+  font-family: 'Cinzel', serif;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Contador de regiões descobertas (canto inferior esquerdo) */
+.wm-counter {
+  position: absolute;
+  bottom: 18px;
+  left: 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  background: rgba(18, 28, 56, 0.88);
+  border: 2.5px solid #9a95c6;
+  border-radius: 14px;
+  box-shadow: 0 6px 18px rgba(8, 16, 36, 0.4);
+  color: #f4efe0;
+}
+.wm-counter-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #178a8f;
+  border: 2px solid #e0ad3a;
+  display: grid;
+  place-items: center;
+}
+.wm-counter-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.wm-counter-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #c8c2ea;
+  line-height: 1.1;
+}
+.wm-counter-value {
+  font-family: 'Cinzel', serif;
+  font-size: 18px;
+  font-weight: 800;
+  color: #ffe58a;
+  line-height: 1.1;
+}
+.wm-secret-badge {
+  margin-left: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffd966 0%, #d69924 100%);
+  color: #2b1a06;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* Etiquetas flutuantes sobre cada nó no mapa */
+.wm-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.wm-node-label {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px 5px 7px;
+  background: linear-gradient(180deg, #faf0d7 0%, #ecd6a8 100%);
+  border: 2.5px solid #9c7242;
+  border-radius: 999px;
+  box-shadow: 0 3px 0 rgba(70, 44, 20, 0.5), 0 6px 14px rgba(8, 16, 36, 0.32);
+  color: #3a2414;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.wm-node-label:hover,
+.wm-node-label.hovered {
+  transform: translate(-50%, -112%) scale(1.06);
+  border-color: #ffe066;
+}
+.wm-node-label.selected {
+  border-color: #ffe066;
+  box-shadow: 0 0 0 3px rgba(255, 224, 102, 0.55), 0 6px 18px rgba(8, 16, 36, 0.42);
+}
+.wm-node-label.locked {
+  background: linear-gradient(180deg, #d8d3e6 0%, #beb6d4 100%);
+  border-color: #6f648f;
+  color: #3c3454;
+}
+.wm-node-label.secret {
+  border-color: #e0ad3a;
+  background: linear-gradient(180deg, #fff5cf 0%, #f5da82 100%);
+}
+.wm-node-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  flex: none;
+}
+.wm-node-dot svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Cartão da região selecionada (canto inferior direito) */
+.wm-card {
+  position: absolute;
+  bottom: 18px;
+  right: 18px;
+  width: min(330px, 86%);
+  padding: 14px 18px;
+  background: linear-gradient(180deg, rgba(24, 30, 68, 0.94), rgba(16, 20, 48, 0.96));
+  border: 3px solid #9a95c6;
+  border-radius: 16px;
+  box-shadow: 0 10px 26px rgba(6, 12, 30, 0.48);
+  color: #f4effd;
+  pointer-events: auto;
+}
+.wm-card.secret {
+  border-color: #e0ad3a;
+}
+.wm-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wm-card-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  flex: none;
+}
+.wm-card-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.wm-card h3 {
+  margin: 0;
+  font-family: 'Cinzel', serif;
+  font-size: 18px;
+  line-height: 1.15;
+  color: #fff6de;
+}
+.wm-card-sub {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #c8c2ea;
+}
+.wm-card-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #e5dcf7;
+}
+.wm-card-actions {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.wm-enter-btn {
+  flex: 1;
+  padding: 9px 16px;
+  border: 2px solid #ffe066;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #27b8b8 0%, #147f86 100%);
+  color: #fffef5;
+  font-family: 'Cinzel', serif;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #0c4d54;
+  transition: transform 0.1s ease, filter 0.1s ease;
+}
+.wm-enter-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+.wm-enter-btn:active {
+  transform: translateY(1px);
+}
+.wm-enter-btn:disabled {
+  background: #484266;
+  border-color: #7d739e;
+  box-shadow: none;
+  color: #c2b8db;
+  cursor: not-allowed;
+}
+
+/* Toast de celebração quando uma rota nova se abre */
+.wm-toast {
+  position: absolute;
+  top: 86px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-12px);
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe37e 0%, #e0ad3a 100%);
+  border: 2.5px solid #fff7d6;
+  box-shadow: 0 8px 22px rgba(8, 16, 36, 0.42);
+  color: #2c1a05;
+  font-size: 14.5px;
+  font-weight: 800;
+  opacity: 0;
+  transition: opacity 0.28s ease, transform 0.28s ease;
+  pointer-events: none;
+}
+.wm-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+@media (max-width: 720px) {
+  .wm-title-text h2 {
+    font-size: 19px;
+  }
+  .wm-node-label {
+    font-size: 11px;
+    padding: 4px 9px 4px 5px;
+  }
+  .wm-card {
+    width: calc(100% - 36px);
+    bottom: 76px;
+  }
+}
