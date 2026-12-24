@@ -83,8 +83,13 @@ export abstract class ToyMonster extends EnemyEntity {
   /** A região atualiza isto todo quadro (as barras de vida olham para a câmera). */
   public static cameraQuat = new THREE.Quaternion();
   /** Avisa todo dano levado, de qualquer origem (lascas, estrela e som ficam com a região). */
-  public static onHurt: ((m: ToyMonster, dir: THREE.Vector3, heavy: boolean) => void) | null = null;
+  public static onHurt: ((m: ToyMonster, dir: THREE.Vector3, heavy: boolean, armored: boolean) => void) | null = null;
 
+  /** A armadura de um monstro quebrou. */
+  public static onArmorBreak: ((m: ToyMonster) => void) | null = null;
+
+  /** Placas que caem quando a armadura quebra. */
+  protected readonly armorParts: THREE.Object3D[] = [];
   protected readonly owned: Array<{ dispose(): void }> = [];
   protected readonly faceMat: THREE.MeshBasicMaterial;
   private readonly faceTex = new Map<MonsterFace, THREE.Texture>();
@@ -125,14 +130,25 @@ export abstract class ToyMonster extends EnemyEntity {
   }
 
   public override takeDamage(amount: number, poiseDamage: number, sourcePos: THREE.Vector3, knockback = 2.0): boolean {
+    const armored = this.armor > 0;
     const hit = super.takeDamage(amount, poiseDamage, sourcePos, knockback);
     if (hit) {
-      this.jolt = 1;
+      this.jolt = armored ? 0.35 : 1; // de armadura, quase não sente
       const dir = this.position.clone().sub(sourcePos).setY(0);
       if (dir.lengthSq() > 0.001) dir.normalize();
-      ToyMonster.onHurt?.(this, dir, amount >= 30);
+      ToyMonster.onHurt?.(this, dir, amount >= 30, armored);
     }
     return hit;
+  }
+
+  protected override onArmorBroken(): void {
+    for (const p of this.armorParts) p.visible = false;
+    ToyMonster.onArmorBreak?.(this);
+  }
+
+  public override reset(): void {
+    super.reset();
+    for (const p of this.armorParts) p.visible = true;
   }
 
   /** Clarão de dano mais suave que o do protótipo (a pedra clara estourava em branco). */
@@ -180,6 +196,7 @@ export class CrystalGolem extends ToyMonster {
   private readonly glowMat: THREE.MeshStandardMaterial;
   private readonly hpBar = new THREE.Group();
   private readonly hpFill: THREE.Mesh;
+  private readonly armorFill: THREE.Mesh | null = null;
 
   private action: GolemAction = 'none';
   private actionTimer = 0;
@@ -187,8 +204,8 @@ export class CrystalGolem extends ToyMonster {
   private cooldown = 1.6 + Math.random();
   private walk = 0;
 
-  constructor(id: string, pos: THREE.Vector3, scene: THREE.Scene, spells: SpellAndVfxSystem, callbacks: EnemyCallbacks) {
-    super(id, 'Golem de Cristal', pos, 85, 28, false, spells, callbacks, '#8ff4ff', '#1c2350');
+  constructor(id: string, pos: THREE.Vector3, scene: THREE.Scene, spells: SpellAndVfxSystem, callbacks: EnemyCallbacks, armored = false) {
+    super(id, armored ? 'Golem Couraçado' : 'Golem de Cristal', pos, 85, 28, false, spells, callbacks, '#8ff4ff', '#1c2350');
     this.centerHeight = 1.0;
     this.hitRadius = 0.8;
 
@@ -253,6 +270,28 @@ export class CrystalGolem extends ToyMonster {
       foot.scale.set(1, 0.8, 1.2);
     }
 
+    // Couraça de pedra: elmo, ombreiras e peitoral por cima do cristal
+    if (armored) {
+      this.maxArmor = this.armor = 60;
+      const plate = this.own(new THREE.MeshStandardMaterial({ color: '#cfc6e6', roughness: 0.7 }));
+      const trim = this.own(new THREE.MeshStandardMaterial({ color: '#8f86b0', roughness: 0.8 }));
+      this.flashMaterials.push(plate, trim);
+      const dome = (): THREE.BufferGeometry => new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+      const helm = this.part(dome(), plate, this.head, 0, 0.1, -0.02);
+      helm.scale.set(0.46, 0.4, 0.44);
+      const brim = this.part(rb(0.94, 0.09, 0.9, 0.04), trim, this.head, 0, 0.12, 0);
+      const chest = this.part(rb(0.78, 0.44, 0.3, 0.1), plate, this.body, 0, 0.08, 0.3);
+      this.armorParts.push(helm, brim, chest);
+      for (const [arm, side] of [
+        [this.armL, 1],
+        [this.armR, -1],
+      ] as const) {
+        const pad = this.part(dome(), plate, arm, side * 0.05, 0.02, 0);
+        pad.scale.set(0.27, 0.24, 0.27);
+        this.armorParts.push(pad);
+      }
+    }
+
     // Barra de vida (como na cena do concept)
     const bg = this.part(new THREE.PlaneGeometry(1.1, 0.14), this.own(new THREE.MeshBasicMaterial({ color: '#2a2440', depthTest: false })), this.hpBar);
     bg.castShadow = false;
@@ -260,6 +299,14 @@ export class CrystalGolem extends ToyMonster {
     this.hpFill = this.part(new THREE.PlaneGeometry(1.0, 0.08), this.own(new THREE.MeshBasicMaterial({ color: '#ff4d5e', depthTest: false })), this.hpBar, 0, 0, 0.001);
     this.hpFill.castShadow = false;
     this.hpFill.renderOrder = 11;
+    if (armored) {
+      const abg = this.part(new THREE.PlaneGeometry(1.1, 0.13), this.own(new THREE.MeshBasicMaterial({ color: '#2a2440', depthTest: false })), this.hpBar, 0, 0.14, 0);
+      abg.castShadow = false;
+      abg.renderOrder = 10;
+      this.armorFill = this.part(new THREE.PlaneGeometry(1.0, 0.08), this.own(new THREE.MeshBasicMaterial({ color: '#e6e0fa', depthTest: false })), this.hpBar, 0, 0.14, 0.001);
+      this.armorFill.castShadow = false;
+      this.armorFill.renderOrder = 11;
+    }
     this.hpBar.position.y = 2.25;
     this.hpBar.visible = false;
     this.root.add(this.hpBar);
@@ -292,7 +339,12 @@ export class CrystalGolem extends ToyMonster {
     this.velocity.multiplyScalar(Math.pow(0.05, dt));
 
     // Barra de vida: aparece depois do primeiro golpe e sempre olha para a câmera
-    this.hpBar.visible = this.hp < this.maxHp;
+    this.hpBar.visible = this.hp < this.maxHp || (this.maxArmor > 0 && this.engaged);
+    if (this.armorFill) {
+      const a = this.armor / this.maxArmor;
+      this.armorFill.scale.x = Math.max(0.001, a);
+      this.armorFill.position.x = -0.5 * (1 - a);
+    }
     this.hpFill.scale.x = Math.max(0.001, this.hp / this.maxHp);
     this.hpFill.position.x = -0.5 * (1 - this.hp / this.maxHp);
     this.hpBar.quaternion.copy(this.root.quaternion).invert().multiply(ToyMonster.cameraQuat);
@@ -460,8 +512,9 @@ export class StoneGuardian extends ToyMonster {
   private walk = 0;
 
   constructor(pos: THREE.Vector3, scene: THREE.Scene, spells: SpellAndVfxSystem, callbacks: EnemyCallbacks) {
-    super('guardiao', 'Guardião do Santuário', pos, 720, 110, true, spells, callbacks, '#ffd36b', '#20203a');
+    super('guardiao', 'Guardião do Santuário', pos, 500, 110, true, spells, callbacks, '#ffd36b', '#20203a');
     this.centerHeight = 1.9;
+    this.maxArmor = this.armor = 220; // vida total continua 720
     this.hitRadius = 1.4;
 
     const stone = this.own(new THREE.MeshStandardMaterial({ color: '#b3a9d0', roughness: 0.75 }));
@@ -508,6 +561,7 @@ export class StoneGuardian extends ToyMonster {
       pad.scale.set(1.1, 0.9, 1.05);
       const m = this.part(new THREE.SphereGeometry(0.3, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), moss, this.torso, side * 0.9, 1.22, -0.05);
       m.scale.set(1, 0.35, 0.9);
+      this.armorParts.push(pad, m);
     }
     // Cabeça grande (elmo) com o rosto escuro e olhos dourados
     this.head.position.set(0, 1.45, 0.05);
@@ -526,6 +580,7 @@ export class StoneGuardian extends ToyMonster {
     this.part(new THREE.SphereGeometry(0.26, 12, 10), stone, this.armL, 0, -0.85, 0.05);
     const shield = this.part(new THREE.CylinderGeometry(0.5, 0.5, 0.12, 20).rotateZ(Math.PI / 2), stoneLight, this.armL, 0.22, -0.7, 0.1);
     shield.castShadow = true;
+    this.armorParts.push(shield);
     // Braço direito com a espada de runa
     this.armR.position.set(-0.95, 0.95, 0);
     this.torso.add(this.armR);

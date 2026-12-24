@@ -516,3 +516,130 @@
     animation: none;
   }
 }
+
+/* Tempo quase parado e roda de magias */
+#game-canvas {
+  transition: filter 0.18s ease;
+}
+.slow-time #game-canvas {
+  filter: saturate(0.6) brightness(0.82);
+}
+/* O aviso ficaria por baixo da roda */
+.slow-time .toast-banner {
+  opacity: 0;
+}
+.time-bar {
+  position: absolute;
+  right: 18px;
+  bottom: 106px;
+  width: 200px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 800 11px 'Nunito', system-ui, sans-serif;
+  color: #dff9f6;
+  text-shadow: 0 1px 4px rgba(10, 12, 34, 0.9);
+  white-space: nowrap;
+  z-index: 14;
+}
+.time-frame {
+  flex: 1;
+  height: 9px;
+  border: 2px solid #9a95c6;
+  border-radius: 6px;
+  background: rgba(16, 24, 56, 0.85);
+  overflow: hidden;
+}
+.time-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #1f8f93, #5fe0d6);
+}
+.time-bar.low .time-fill {
+  background: #ff9c9c;
+}
+.spell-wheel {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  background: radial-gradient(circle at var(--cx, 50%) var(--cy, 50%), rgba(95, 224, 214, 0.12) 0 90px, rgba(14, 18, 52, 0) 210px, rgba(14, 18, 52, 0.5) 75%);
+}
+.spell-wheel.hidden {
+  display: none;
+}
+.sw-card {
+  position: absolute;
+  width: 86px;
+  height: 86px;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 2px 2px;
+  border: 2px solid #9a95c6;
+  border-radius: 50%;
+  background: rgba(22, 27, 64, 0.95);
+  color: #f6f2df;
+  font: 800 10.5px 'Nunito', system-ui, sans-serif;
+  overflow: hidden;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.sw-card svg {
+  width: 28px;
+  height: 28px;
+  pointer-events: none;
+}
+.sw-card:hover {
+  border-color: #5fe0d6;
+  box-shadow: 0 0 16px rgba(95, 224, 214, 0.7);
+  transform: translate(-50%, -50%) scale(1.1);
+}
+.sw-card .sb-cost {
+  top: 12px;
+  right: 11px;
+}
+.sw-key {
+  position: absolute;
+  top: 3px;
+  color: #ffe066;
+  font-size: 10.5px;
+}
+.sw-card.denied {
+  filter: grayscale(0.7) brightness(0.65);
+}
+.spell-wheel.aiming .sw-card {
+  display: none;
+}
+.sw-tip {
+  position: absolute;
+  left: 50%;
+  bottom: 104px;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(22, 27, 64, 0.92);
+  color: #f3eefc;
+  font: 700 13.5px 'Nunito', system-ui, sans-serif;
+  white-space: nowrap;
+}
+.sw-tip strong {
+  color: #5fe0d6;
+}
+
+/* Armadura do chefe: barra de pedra por cima da vida */
+.boss-armor {
+  height: 9px;
+  margin-bottom: 3px;
+  border: 2px solid #8f86b0;
+  border-radius: 6px;
+  background: rgba(14, 14, 22, 0.82);
+  overflow: hidden;
+}
+.boss-armor > div {
+  height: 100%;
+  background: linear-gradient(90deg, #a79fc4, #f0ecff);
+  transition: width 0.14s ease-out;
+}

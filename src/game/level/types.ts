@@ -10,7 +10,7 @@
  *   'H' platô alto (terra com grama)            'I' pilar        'n' arco (passagem)
  *   'T' árvore   'b' arbusto   'o' pedra   'u' barril   'v' vaso
  *   'F' tocha    'B' estandarte   'A' altar (checkpoint)   'R' porta rúnica
- *   'P' início do jogador   'E' sentinela de cristal   'G' guardião (chefe)
+ *   'P' início do jogador   'E' golem de cristal   'M' golem com armadura   'G' guardião (chefe)
  *
  * Dígitos '1'..'9' são marcadores: cada um é descrito em `markers` (baús, inscrições...),
  * assim a fase guarda o conteúdo (recompensa, texto) junto do desenho, sem coordenada solta.

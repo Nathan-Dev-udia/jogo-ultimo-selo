@@ -427,4 +427,14 @@ export class SoundFX {
     this.tone(ctx, 'sine', 990, 1320, 0.1, 0.08);
     this.tone(ctx, 'sine', 1480, 1980, 0.14, 0.06, 0.06);
   }
+
+  /** Tempo quase parando (desce) ou voltando ao normal (sobe). */
+  public playTimeShift(slowing: boolean): void {
+    const ctx = this.ready;
+    if (!ctx) return;
+    const [a, b] = slowing ? [620, 150] : [180, 640];
+    this.tone(ctx, 'sine', a, b, slowing ? 0.45 : 0.22, 0.12);
+    this.tone(ctx, 'triangle', a * 1.5, b * 1.5, slowing ? 0.4 : 0.2, 0.05);
+    this.hiss(ctx, 'bandpass', a * 3, b * 3, 1.2, slowing ? 0.4 : 0.2, 0.1, 0, 0.05);
+  }
 }

@@ -13,8 +13,9 @@ import { SpellEffects } from './game/spellEffects';
 import { ImpactFx } from './game/impactFx';
 import type { PropHit } from './game/level/props';
 import { AltarPanel, SpellBarHud } from './game/spellBarHud';
-import { BLADE_LEVELS, SLOT_KEYS, SPELL_ORDER, type SpellId } from './game/spellbook';
+import { BLADE_LEVELS, FOCUS, SLOT_KEYS, SPELLS, SPELL_ORDER, type SpellId } from './game/spellbook';
 import { CharacterMenu } from './game/characterMenu';
+import { SpellWheel } from './game/spellWheel';
 import { ToyHeroPlayer } from './game/toy/heroPlayer';
 import { buildLevel, type LevelInteractable } from './game/level/buildLevel';
 import { createEnvironment } from './game/level/environment';
@@ -23,7 +24,8 @@ import { CLAREIRA } from './game/level/data/clareira';
 /**
  * Região jogável nova: herói em código, câmera alta e fase montada a partir de arquivo de dados.
  * Controles de ação com mira no mouse: WASD move, botão esquerdo Lâmina, botão direito Dardo,
- * Q/R/F as outras magias (escolhidas no menu, tecla I ou Tab), Espaço/Shift esquiva, E interagir.
+ * Q/R/F as outras magias (escolhidas no menu, tecla I ou Tab), Espaço esquiva, E interagir.
+ * Segurar Shift (ou o botão do meio) quase para o tempo e abre a roda de magias.
  *
  * Parâmetros de URL (úteis para teste e screenshot):
  *   ?autoplay        pula a tela inicial
@@ -34,7 +36,8 @@ import { CLAREIRA } from './game/level/data/clareira';
  *                    &bot=segredos: coleta tudo e evolui a espada; &bot=magias: testa as magias novas;
  *                    &bot=golpe&mira=x,z: combo de espada na direção; com &magia=selo, lança a magia;
  *                    &bot=impacto: confere quebra de objetos, escudo e onda da espada;
- *                    &bot=menu: confere o menu do herói e deixa ele aberto)
+ *                    &bot=menu: confere o menu do herói e deixa ele aberto;
+ *                    &bot=tempo: confere o tempo parado e a armadura; &foto=roda|mira para ver a tela)
  *   ?debug           expõe window.__fase no console (?debug&portas já abre as portas rúnicas)
  */
 
@@ -168,6 +171,7 @@ const player: ToyHeroPlayer = new ToyHeroPlayer(scene, spells, sfx, {
   onSwing: (dir, reach, spin, hitEnemy) => {
     const hits = level.impact({ center: player.position, radius: reach, dir: spin ? undefined : dir, strength: spin ? 1.3 : 1.1 });
     showPropHits(hits, spin);
+    if (hitEnemy) wheel.gain(FOCUS.perHit);
     if (spin) fx.dust(player.position, 9, 0.9);
     // Lâmina na parede: faísca e lascas voltando para o herói
     const wall = !hitEnemy && hits.length === 0 ? level.wallContact(player.position, dir, reach - 0.5) : null;
@@ -210,6 +214,7 @@ const enemyCallbacks = {
     if (enemy.isBoss) {
       // Limpa no fim do passo (o sistema de magias pode estar no meio da lista de projéteis)
       clearHazards = true;
+      player.protect(2.5); // vencer e cair junto seria frustrante
       sfx.playChestFanfare();
       sfx.playBreak('pedra');
       fx.debris(enemy.position.clone().setY(1.6), 'pedra', 60, undefined, 1.7, 0.9);
@@ -237,14 +242,24 @@ const enemyCallbacks = {
   },
 };
 // Todo dano em monstro solta lascas na direção do golpe, venha de onde vier
-ToyMonster.onHurt = (m, dir, heavy) => {
+ToyMonster.onHurt = (m, dir, heavy, armored) => {
   const at = m.position.clone().setY(m.centerHeight).addScaledVector(dir, -m.hitRadius * 0.7);
-  const material = m.isBoss ? 'pedra' : 'cristal';
+  const material = m.isBoss || armored ? 'pedra' : 'cristal';
   fx.debris(at, material, heavy ? 12 : 7, dir, heavy ? 1.2 : 0.9, 0.15);
   fx.star(at, heavy ? 2.6 : 1.8, heavy);
   sfx.playImpact(material, heavy);
 };
-level.sentinelSpawns.forEach((p, i) => enemies.push(new CrystalGolem(`golem_${i}`, p, scene, spells, enemyCallbacks)));
+ToyMonster.onArmorBreak = (m) => {
+  const at = m.position.clone().setY(m.centerHeight);
+  fx.debris(at, 'pedra', m.isBoss ? 40 : 22, undefined, 1.5, 0.5);
+  fx.star(at, m.isBoss ? 5 : 3.4, true);
+  fx.dust(m.position, 12, m.hitRadius);
+  sfx.playBreak('pedra');
+  cam.addShake(0.35);
+  cam.triggerHitstop(0.09);
+  hud.showToast('Armadura quebrada! Agora seus golpes derrubam.', 2.4);
+};
+level.sentinelSpawns.forEach((s, i) => enemies.push(new CrystalGolem(`golem_${i}`, s.pos, scene, spells, enemyCallbacks, s.armored)));
 const boss = level.bossSpawn ? new StoneGuardian(level.bossSpawn, scene, spells, enemyCallbacks) : null;
 if (boss) enemies.push(boss);
 let bossAwake = false;
@@ -269,7 +284,7 @@ hud = new GameHUD(
     controlsHtml: `
       <div><strong>WASD</strong> Mover &nbsp;•&nbsp; <strong>Mouse</strong> Mirar</div>
       <div><strong>Botão Esq.</strong> Lâmina &nbsp;•&nbsp; <strong>Botão Dir.</strong> Dardo &nbsp;•&nbsp; <strong>Q R F</strong> Magias</div>
-      <div><strong>Espaço / Shift</strong> Esquiva &nbsp;•&nbsp; <strong>E</strong> Interagir &nbsp;•&nbsp; <strong>I</strong> Menu &nbsp;•&nbsp; <strong>Roda</strong> Zoom</div>`,
+      <div><strong>Espaço</strong> Esquiva &nbsp;•&nbsp; <strong>Shift</strong> Parar o tempo &nbsp;•&nbsp; <strong>E</strong> Interagir &nbsp;•&nbsp; <strong>I</strong> Menu &nbsp;•&nbsp; <strong>Roda</strong> Zoom</div>`,
     defeatSubtitle: 'Sua energia arcana volta ao Altar Rúnico. Use a esquiva para atravessar os ataques.',
   },
 );
@@ -283,6 +298,25 @@ const altarPanel = new AltarPanel(stage, player, () => {
   hud.showToast(`${BLADE_LEVELS[player.bladeLevel].name}! ${BLADE_LEVELS[player.bladeLevel].description}`, 4.5);
 });
 const menu = new CharacterMenu(stage, player, () => sfx.playLockOn());
+/** Magia escolhida na roda, esperando o herói terminar o golpe atual para sair. */
+let pendingCast: { id: SpellId; at: THREE.Vector3 | null; time: number } | null = null;
+const wheel = new SpellWheel(stage, hudRoot, player, {
+  onCastSelf: (id) => queueCast(id, null),
+  onAssign: (slot, id) => {
+    player.assignSpell(slot, id);
+    sfx.playLockOn();
+  },
+  onDenied: (reason) => hud.showToast(reason, 1.8),
+  onToggle: (open) => {
+    stage.classList.toggle('slow-time', open);
+    sfx.playTimeShift(open);
+  },
+});
+/** Lança a magia da roda e devolve o tempo ao normal. */
+function queueCast(id: SpellId, at: THREE.Vector3 | null): void {
+  wheel.close();
+  pendingCast = { id, at, time: 0.7 };
+}
 const menuBtn = document.createElement('button');
 menuBtn.className = 'mini-pill menu-btn';
 menuBtn.textContent = 'Menu [I]';
@@ -456,18 +490,46 @@ function moveDir(): THREE.Vector3 {
   return v.lengthSq() > 0 ? v.normalize() : v;
 }
 
+// Mira da roda: círculo do tamanho real da magia, ou uma faixa na direção do cursor
+const previewMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.32, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+const previewEdge = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+const previewArea = new THREE.Group();
+previewArea.add(
+  new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), previewMat),
+  new THREE.Mesh(new THREE.RingGeometry(0.95, 1, 48).rotateX(-Math.PI / 2), previewEdge),
+);
+const previewLine = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5), previewEdge);
+scene.add(previewArea, previewLine);
+function updatePreview(): void {
+  const def = wheel.armed && hasAim ? SPELLS[wheel.armed] : null;
+  previewArea.visible = def !== null;
+  previewLine.visible = def?.aim === 'direcao';
+  if (!def) return;
+  previewMat.color.set(def.color);
+  previewEdge.color.set(def.color);
+  const p = def.aim === 'ponto' ? player.runeTargetFor(aimPoint) : aimPoint;
+  previewArea.position.set(p.x, 0.15, p.z);
+  previewArea.scale.setScalar(def.radius ?? 0.5);
+  previewLine.position.set(player.position.x, 0.15, player.position.z);
+  previewLine.rotation.y = Math.atan2(p.x - player.position.x, p.z - player.position.z);
+  previewLine.scale.z = Math.max(0.1, Math.hypot(p.x - player.position.x, p.z - player.position.z) - 0.5);
+}
+
 const canAct = (): boolean => gameStarted && !defeatShown && !dialogOpen && !altarPanel.isOpen && !menu.isOpen && !cam.isFocusing;
 
-function castSpell(id: SpellId): void {
+function castSpell(id: SpellId, at: THREE.Vector3 | null = aim()): void {
   if (!canAct()) return;
-  if (id === 'dardo') player.tryCrystalDart(aim(), activeEnemies());
-  else if (id === 'selo') player.tryRuneSeal(aim());
-  else if (id === 'redemoinho') player.tryVortex(aim());
+  if (id === 'dardo') player.tryCrystalDart(at, activeEnemies());
+  else if (id === 'selo') player.tryRuneSeal(at);
+  else if (id === 'redemoinho') player.tryVortex(at);
   else player.tryShield();
 }
 
 /** Lança a magia que o jogador pôs neste espaço da barra. */
 function castSlot(slot: number): void {
+  // Com a roda aberta e o mouse numa magia, a tecla troca; senão lança direto
+  if (wheel.assignPointed(slot)) return;
+  wheel.close();
   const id = player.loadout[slot];
   if (id) castSpell(id);
   else if (canAct()) {
@@ -503,9 +565,12 @@ window.addEventListener('keydown', (e) => {
     case 'Tab':
       openMenu();
       break;
-    case 'Space':
     case 'ShiftLeft':
     case 'ShiftRight':
+      if (canAct() && !player.dead) wheel.open();
+      break;
+    case 'Space':
+      wheel.close();
       if (canAct()) player.tryDodge(moveDir(), aim());
       break;
     case 'KeyQ':
@@ -541,7 +606,18 @@ window.addEventListener('keydown', (e) => {
       break;
   }
 });
-window.addEventListener('keyup', (e) => keys.delete(e.code));
+window.addEventListener('keyup', (e) => {
+  keys.delete(e.code);
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') wheel.close();
+});
+// Trocou de janela com a tecla apertada: o navegador não avisa que ela foi solta
+window.addEventListener('blur', () => {
+  keys.clear();
+  wheel.close();
+});
+window.addEventListener('mouseup', (e) => {
+  if (e.button === 1) wheel.close();
+});
 
 canvas.addEventListener('mousemove', (e) => {
   const rect = canvas.getBoundingClientRect();
@@ -561,6 +637,16 @@ canvas.addEventListener('mousedown', (e) => {
   }
   if (!canAct()) return;
   updateAim();
+  if (e.button === 1) {
+    e.preventDefault(); // sem a rolagem automática do navegador
+    if (!player.dead) wheel.open();
+    return;
+  }
+  if (wheel.isOpen) {
+    if (wheel.armed && e.button === 0) queueCast(wheel.armed, aim());
+    else if (wheel.armed && e.button === 2) wheel.disarm();
+    return;
+  }
   if (e.button === 0) player.tryArcaneSlash(aim());
   else if (e.button === 2) castSlot(0);
 });
@@ -610,13 +696,21 @@ function step(rawDt: number): void {
   const frozen = cam.consumeHitstop(rawDt);
   // Lendo ou forjando a espada: o mundo espera
   const paused = dialogOpen || altarPanel.isOpen || menu.isOpen;
-  const dt = paused ? 0 : frozen ? rawDt * 0.08 : rawDt;
+  if (wheel.isOpen && (paused || player.dead || cam.isFocusing)) wheel.close();
+  const dt = paused ? 0 : wheel.isOpen ? rawDt * FOCUS.worldSpeed : frozen ? rawDt * 0.08 : rawDt;
   elapsed += dt;
 
   updateAim();
   const acting = canAct();
   const move = acting ? moveDir() : new THREE.Vector3();
   const active = activeEnemies();
+
+  if (pendingCast) {
+    // Tenta até sair (o herói pode estar no meio de um golpe)
+    castSpell(pendingCast.id, pendingCast.at);
+    pendingCast.time -= dt;
+    if (player.cooldownRatio(pendingCast.id) > 0 || pendingCast.time <= 0 || player.dead) pendingCast = null;
+  }
 
   if (gameStarted) {
     // Rolar por cima de barril ou vaso quebra em vez de trombar
@@ -680,7 +774,8 @@ function step(rawDt: number): void {
   hud.setPrompt(dialogOpen ? null : prompt, nearest ? 'E' : sealSlot >= 0 ? SLOT_KEYS[sealSlot] : 'I');
 
   // Mira no chão: o Selo mostra onde vai cair (limitado ao alcance)
-  aimMesh.visible = acting && hasAim && !player.dead;
+  updatePreview();
+  aimMesh.visible = acting && hasAim && !player.dead && !wheel.isOpen;
   if (aimMesh.visible) {
     const p = player.runeTargetFor(aimPoint);
     aimMesh.position.set(p.x, 0.12, p.z);
@@ -694,11 +789,13 @@ function step(rawDt: number): void {
   hud.update(
     rawDt,
     player.getHudSnapshot(),
-    { visible: Boolean(boss && boss.alive && bossAwake && boss.engaged), name: boss?.name ?? '', hp: Math.ceil(boss?.hp ?? 0), maxHp: boss?.maxHp ?? 1 },
+    { visible: Boolean(boss && boss.alive && bossAwake && boss.engaged), name: boss?.name ?? '', hp: Math.ceil(boss?.hp ?? 0), maxHp: boss?.maxHp ?? 1, armor: boss ? boss.armor / boss.maxArmor : 0 },
     reticle,
     false,
   );
   spellBar.update(player);
+  const heroOnScreen = player.position.clone().setY(1).project(cam.camera);
+  wheel.update(paused ? 0 : rawDt, (heroOnScreen.x * 0.5 + 0.5) * width, (-heroOnScreen.y * 0.5 + 0.5) * height, width, height);
   menuBtn.classList.toggle('news', menu.hasNews);
 }
 
@@ -849,6 +946,106 @@ function testMenu(): void {
   console.info('[sim]', JSON.stringify(out));
 }
 
+/** Confere o tempo parado e a armadura com as mesmas teclas e cliques do jogador. */
+function testTime(): void {
+  const out: Record<string, unknown> = {};
+  const key = (type: 'keydown' | 'keyup', code: string): void => void window.dispatchEvent(new KeyboardEvent(type, { code }));
+  const run = (s: number): void => {
+    for (let i = 0; i < Math.round(s * 60); i++) step(1 / 60);
+  };
+  const card = (id: SpellId): HTMLElement => stage.querySelector<HTMLElement>(`[data-spell="${id}"]`)!;
+  const click = (el: HTMLElement, button: number): void => void el.dispatchEvent(new MouseEvent('mousedown', { button, bubbles: true, cancelable: true }));
+  const bar = (): string => player.loadout.map((s) => s ?? '-').join(' ');
+  player.learn('redemoinho');
+  player.learn('escudo');
+  const rect = canvas.getBoundingClientRect();
+  const look = (fx: number, fy: number): void =>
+    void canvas.dispatchEvent(new MouseEvent('mousemove', { clientX: rect.left + rect.width * fx, clientY: rect.top + rect.height * fy }));
+  look(0.62, 0.35);
+  run(0.8);
+
+  // 1. Shift segura o tempo, não esquiva mais, e soltar devolve
+  key('keydown', 'ShiftLeft');
+  out.abriu = wheel.isOpen;
+  out.shiftNaoEsquiva = !player.isRolling;
+  let t0 = elapsed;
+  run(1);
+  out.mundoAndouEm1s = +(elapsed - t0).toFixed(3);
+  // 2. Trocar magia de tecla sem sair da luta
+  card('escudo').dispatchEvent(new MouseEvent('mouseenter'));
+  key('keydown', 'KeyQ');
+  out.trocaPelaRoda = bar();
+  card('escudo').dispatchEvent(new MouseEvent('mouseleave'));
+  // 3. Escolher, desistir, escolher de novo e lançar
+  click(card('selo'), 0);
+  out.mirando = wheel.armed;
+  click(canvas, 2);
+  out.desistiu = wheel.armed === null && wheel.isOpen;
+  if (params.get('foto') === 'roda') return run(0.1);
+  click(card('selo'), 0);
+  if (params.get('foto') === 'mira') return run(0.1);
+  const mana = player.mana;
+  click(canvas, 0);
+  run(0.05);
+  out.lancou = { gastou: Math.round(mana - player.mana), tempoVoltou: !wheel.isOpen };
+  // 4. No meio de um golpe, a magia espera a vez
+  run(3);
+  player.mana = 100;
+  player.tryArcaneSlash(aim());
+  key('keyup', 'ShiftLeft');
+  key('keydown', 'ShiftLeft');
+  click(card('dardo'), 0);
+  click(canvas, 0);
+  run(0.6);
+  out.dardoDepoisDoGolpe = player.mana < 95;
+  // 5. A barra dura o prometido, fecha sozinha e volta
+  key('keyup', 'ShiftLeft');
+  wheel.meter = FOCUS.max;
+  key('keydown', 'ShiftLeft');
+  let s = 0;
+  while (wheel.isOpen && s < 30) {
+    step(1 / 60);
+    s += 1 / 60;
+  }
+  out.duracaoReal = +s.toFixed(1);
+  key('keyup', 'ShiftLeft');
+  key('keydown', 'ShiftLeft');
+  out.vaziaNaoAbre = !wheel.isOpen;
+  key('keyup', 'ShiftLeft');
+  t0 = elapsed;
+  while (wheel.meter < FOCUS.max && elapsed - t0 < 60) step(1 / 60);
+  out.recargaSozinha = +(elapsed - t0).toFixed(1);
+
+  // 6. Armadura: não atordoa nem perde vida até quebrar; o golpe que quebra não passa para a vida
+  const golem = enemies.find((e) => e !== boss && e.maxArmor > 0)!;
+  const stagger = (): number => (golem as unknown as { staggerTimer: number }).staggerTimer;
+  const log: string[] = [];
+  for (let i = 0; i < 5; i++) {
+    golem.takeDamage(25, 14, golem.position.clone().add(new THREE.Vector3(1, 0, 0)), 2);
+    log.push(`${golem.armor}/${golem.hp}${stagger() > 0 ? ' atordoado' : ''}`);
+  }
+  out.golemCouracado = log;
+  golem.reset();
+  out.armaduraVoltaNoReset = golem.armor === golem.maxArmor;
+  // Espada devolve tempo
+  wheel.meter = 3;
+  player.resetAtSpawn(golem.position.clone().add(new THREE.Vector3(0, 0, 2)));
+  player.tryArcaneSlash(golem.position);
+  run(0.3);
+  out.tempoPorAcerto = +(wheel.meter - 3 - 0.3 * FOCUS.regen).toFixed(1);
+  if (params.get('foto') === 'armadura') return;
+  // 7. O golpe que derrota o chefe protege o herói do que ainda estava no ar
+  if (boss) {
+    player.resetAtSpawn(level.spawnPoint);
+    run(2);
+    boss.takeDamage(9999, 0, player.position, 0);
+    const semArmadura = `${boss.armor}/${boss.hp}`;
+    boss.takeDamage(9999, 0, player.position, 0);
+    out.chefe = { semArmadura, caiu: !boss.alive, heroiProtegido: !player.takeDamage(50, boss.position) };
+  }
+  console.info('[sim]', JSON.stringify(out));
+}
+
 /** Confere em números: quebrar objetos, mana de volta, escudo bloqueando e dano da espada por nível. */
 function testImpact(): void {
   const run = (s: number): void => {
@@ -915,11 +1112,13 @@ function runSimulation(seconds: number, bot: boolean): void {
   if (params.get('bot') === 'golpe') return testSwing(seconds);
   if (params.get('bot') === 'impacto') return testImpact();
   if (params.get('bot') === 'menu') return testMenu();
+  if (params.get('bot') === 'tempo') return testTime();
   if (params.get('bot') === 'segredos') return collectSecrets();
   if (params.get('bot') === 'magias') return testSpells(seconds);
   let bossDefeatedAt = -1;
   let doorAt = -1;
   let minHp = player.hp;
+  let diedAt = -1;
   for (let i = 0; i < seconds * 60; i++) {
     const t = i / 60;
     if (bot && canAct() && !player.dead) {
@@ -945,12 +1144,13 @@ function runSimulation(seconds: number, bot: boolean): void {
     }
     step(1 / 60);
     minHp = Math.min(minHp, player.hp);
+    if (diedAt < 0 && player.dead) diedAt = t;
     if (doorAt < 0 && level.allDoorsOpen()) doorAt = t;
     if (bossDefeatedAt < 0 && boss && !boss.alive) bossDefeatedAt = t;
   }
   console.info(
     '[sim]',
-    JSON.stringify({ doorAt, pancadasNoChao: slamCount, quebraveis: level.breakablesLeft(), bossHp: boss?.hp, bossDefeatedAt, minHp, dead: player.dead, relic: player.hasRelic, pos: player.position.toArray().map((v) => +v.toFixed(1)) }),
+    JSON.stringify({ doorAt, pancadasNoChao: slamCount, quebraveis: level.breakablesLeft(), bossHp: boss?.hp, bossDefeatedAt, minHp, diedAt, relic: player.hasRelic, pos: player.position.toArray().map((v) => +v.toFixed(1)) }),
   );
 }
 

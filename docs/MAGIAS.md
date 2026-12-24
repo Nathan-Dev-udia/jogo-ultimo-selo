@@ -7,6 +7,8 @@
 
 - **A espada é o ataque padrão e não gasta mana.** Cada acerto devolve mana (9, ou 14 no giro; +4 com o Broche da Espiral). As magias gastam essa mana; o herói começa com 100.
 - **Cada magia muda o jeito de jogar.** Se só dá mais dano, vira melhoria de outra magia.
+- **Toda magia funciona de dois jeitos:** direto na tecla (Q, R, F ou botão direito) ou com o tempo quase parado (segurar `Shift`), escolhendo na roda e clicando onde lançar. Por isso cada uma declara como mira em `spellbook.ts`: num ponto, numa direção ou no próprio herói.
+- **Armadura segura o efeito:** contra inimigo com armadura, a magia gasta a armadura primeiro e não empurra nem interrompe. Vale criar magias boas em quebrar armadura.
 - **Magias são achadas explorando**, em baús, pedras de inscrição e chefes secretos.
 - **Dá para entender só de olhar:** cor, som e gesto próprios. Dourado continua reservado para recompensa.
 - **Tom para todas as idades:** nada de sangue, maldição ou terror.
@@ -107,6 +109,7 @@ Quatro espaços na barra, escolhidos no menu do herói (tecla `I`).
 
 - `src/game/spellbook.ts`: nome, descrição, pista, mana, recarga, cor e ícone. Os números de cada magia também ficam aqui.
 - `src/game/toy/heroPlayer.ts`: lançamento e estado do herói (buffs, alcance).
+- `src/game/spellWheel.ts`: a roda do tempo parado. Magia nova aparece nela sozinha depois de aprendida.
 - `src/game/spellEffects.ts`: efeitos que vivem no mundo.
 - `src/game/toy/poses.ts` e `src/game/audio.ts`: gesto e som.
 - `src/game/level/data/`: em que segredo da fase a magia fica escondida.

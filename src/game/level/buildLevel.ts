@@ -54,7 +54,7 @@ export interface BuiltLevel {
   readonly data: LevelData;
   readonly group: THREE.Group;
   readonly spawnPoint: THREE.Vector3;
-  readonly sentinelSpawns: THREE.Vector3[];
+  readonly sentinelSpawns: Array<{ pos: THREE.Vector3; armored: boolean }>;
   readonly bossSpawn: THREE.Vector3 | null;
   readonly colliders: CylinderCollider[];
   readonly interactables: LevelInteractable[];
@@ -157,7 +157,7 @@ export function buildLevel(data: LevelData, seed = 1): BuiltLevel {
     }
   };
   const interactables: LevelInteractable[] = [];
-  const sentinelSpawns: THREE.Vector3[] = [];
+  const sentinelSpawns: BuiltLevel['sentinelSpawns'] = [];
   let bossSpawn: THREE.Vector3 | null = null;
   const spawnPoint = new THREE.Vector3();
   const torchPositions: THREE.Vector3[] = [];
@@ -325,7 +325,8 @@ export function buildLevel(data: LevelData, seed = 1): BuiltLevel {
           spawnPoint.set(x, 0, z);
           break;
         case 'E':
-          sentinelSpawns.push(new THREE.Vector3(x, 0, z));
+        case 'M':
+          sentinelSpawns.push({ pos: new THREE.Vector3(x, 0, z), armored: ch === 'M' });
           break;
         case 'G':
           bossSpawn = new THREE.Vector3(x, 0, z);

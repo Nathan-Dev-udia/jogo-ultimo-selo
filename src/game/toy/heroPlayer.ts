@@ -376,6 +376,11 @@ export class ToyHeroPlayer {
   // ---------------------------------------------------------------------------
   // Dano
   // ---------------------------------------------------------------------------
+  /** Ninguém fere o herói por este tempo (ex.: tiro ainda no ar quando o chefe cai). */
+  public protect(seconds: number): void {
+    this.iFrames = Math.max(this.iFrames, seconds);
+  }
+
   public takeDamage(amount: number, sourcePos: THREE.Vector3): boolean {
     if (this.dead || this.iFrames > 0) return false;
     if (this.shieldCharges > 0) {

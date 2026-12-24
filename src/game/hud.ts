@@ -2,6 +2,8 @@ import type { PlayerHudSnapshot } from './player';
 import type { LockReticleScreenPos } from './camera';
 
 export interface BossHudSnapshot {
+  /** Quanto resta da armadura, de 0 a 1 (só nas regiões novas). */
+  armor?: number;
   visible: boolean;
   name: string;
   hp: number;
@@ -32,6 +34,7 @@ export class GameHUD {
   private readonly bossHud: HTMLDivElement;
   private readonly bossName: HTMLDivElement;
   private readonly bossFill: HTMLDivElement;
+  private readonly bossArmor: HTMLDivElement;
 
   private readonly lockReticle: HTMLDivElement;
   private readonly promptEl: HTMLDivElement;
@@ -94,6 +97,7 @@ export class GameHUD {
 
       <div class="boss-hud">
         <div class="boss-name">Guardião da Clareira Antiga</div>
+        <div class="boss-armor" style="display:none"><div></div></div>
         <div class="boss-bar-frame"><div class="boss-bar-fill"></div></div>
       </div>
 
@@ -184,6 +188,7 @@ export class GameHUD {
     this.bossHud = this.container.querySelector('.boss-hud')!;
     this.bossName = this.container.querySelector('.boss-name')!;
     this.bossFill = this.container.querySelector('.boss-bar-fill')!;
+    this.bossArmor = this.container.querySelector('.boss-armor')!;
 
     this.lockReticle = this.container.querySelector('.lock-reticle')!;
     this.promptEl = this.container.querySelector('.interact-prompt')!;
@@ -288,6 +293,8 @@ export class GameHUD {
     this.bossHud.classList.toggle('visible', boss.visible);
     if (boss.visible) {
       this.bossName.textContent = boss.name;
+      this.bossArmor.style.display = boss.armor ? '' : 'none';
+      (this.bossArmor.firstElementChild as HTMLElement).style.width = `${(boss.armor ?? 0) * 100}%`;
       this.bossFill.style.width = `${(boss.hp / Math.max(1, boss.maxHp)) * 100}%`;
     }
 

@@ -24,6 +24,12 @@ export abstract class EnemyEntity implements DamageableTarget {
   public readonly maxHp: number;
   public poise: number;
   public readonly maxPoise: number;
+  /**
+   * Armadura (estilo Hades): fica por cima da vida. Enquanto existe, o inimigo não é empurrado
+   * nem interrompido; quando quebra, ele fica atordoado. Zero = sem armadura.
+   */
+  public armor = 0;
+  public maxArmor = 0;
   public alive = true;
   public engaged = false;
 
@@ -66,6 +72,18 @@ export abstract class EnemyEntity implements DamageableTarget {
     knockback = 2.0,
   ): boolean {
     if (!this.alive) return false;
+    if (this.armor > 0) {
+      // O golpe que quebra não passa para a vida
+      this.armor = Math.max(0, this.armor - amount);
+      this.hitFlash = 0.16;
+      this.engaged = true;
+      if (this.armor === 0) {
+        this.poise = this.maxPoise;
+        this.staggerTimer = this.isBoss ? 2.2 : 1.6;
+        this.onArmorBroken();
+      }
+      return true;
+    }
     this.hp = Math.max(0, this.hp - amount);
     this.poise -= poiseDamage;
     this.hitFlash = 0.16;
@@ -109,8 +127,13 @@ export abstract class EnemyEntity implements DamageableTarget {
     return true;
   }
 
+  protected onArmorBroken(): void {
+    /* os monstros da região nova soltam as placas aqui */
+  }
+
   public reset(): void {
     this.alive = true;
+    this.armor = this.maxArmor;
     this.engaged = false;
     this.hp = this.maxHp;
     this.poise = this.maxPoise;
