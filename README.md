@@ -10,7 +10,7 @@ Um RPG de ação e exploração **para todas as idades**, feito **100% em códig
 
 🤖 **Usando agentes de IA (Antigravity etc.)?** As regras do projeto estão em [AGENTS.md](AGENTS.md), lido automaticamente pelo Antigravity.
 
-> **Momento atual:** o jogo está em **transição**. O que roda hoje é o protótipo antigo (câmera em terceira pessoa, personagem modelado no Tripo3D). O novo escopo abaixo está decidido e a primeira fatia jogável é o próximo passo. Nada do protótipo foi apagado ainda.
+> **Momento atual:** a primeira região nova (Clareira das Ruínas) já é jogável em `/fase.html`; o protótipo antigo continua em `/`. Situação, próximas etapas e pendências: [docs/ANDAMENTO.md](docs/ANDAMENTO.md). Ideia de história: [docs/HISTORIA.md](docs/HISTORIA.md).
 
 ---
 
@@ -60,10 +60,14 @@ Assim dá para mexer nas fases sem tocar na engine, e cada região pode ser feit
 
 Uma fatia pequena que prova a fórmula inteira:
 
-- [ ] **Câmera estilo Death's Door** (alta, fixa, seguindo o jogador)
-- [ ] **Kit de peças + formato de arquivo de fase**, com a Clareira das Ruínas refeita nesse formato
+- [x] **Câmera estilo Death's Door** (alta, fixa, seguindo o jogador): `src/game/topCamera.ts`
+- [x] **Kit de peças + formato de arquivo de fase**, com a Clareira das Ruínas refeita nesse formato: `src/game/level/` (dados em `level/data/clareira.ts`). Abra em `/fase.html`
 - [x] **Herói em código** no estilo brinquedo (protótipo em `src/game/toy/`): chibi, dreads, manto teal, espada de cristal, espiral rúnica nas costas, capa com física de mola, 5 expressões, animações por poses-chave (parado, correr, golpe, magia). Veja em `/hero-preview.html`
-- [ ] Colocar o herói em código dentro do jogo (no lugar do modelo do Tripo) e adicionar a esquiva
+- [x] Herói em código jogável com esquiva (`src/game/toy/heroPlayer.ts`), controle de ação com mira no mouse: WASD move, botão esquerdo Lâmina, botão direito Dardo, Q Selo no cursor, R Redemoinho, F Escudo, Espaço/Shift esquiva, E interagir
+- [x] Monstros no estilo brinquedo (`src/game/toy/monsters.ts`): Golem de Cristal (no lugar da Sentinela) e Guardião do Santuário (chefe que dorme até a porta rúnica abrir)
+- [x] Barra de 4 magias com atalhos (`src/game/spellbook.ts`, `spellBarHud.ts`, `spellEffects.ts`): Dardo e Selo desde o início, Redemoinho e Escudo escondidos na fase
+- [x] Espada como ataque padrão sem custo (acertar devolve mana), com 3 níveis evoluídos no Altar Rúnico; o último exige a Relíquia e solta uma onda no terceiro golpe
+- [x] Impacto dos golpes (`src/game/impactFx.ts`, `level/props.ts`, `level/foliage.ts`, `toy/swordTrail.ts`): rastro da espada, uma animação por magia, lascas/folhas/poeira, sons por material, barris e vasos quebráveis (soltam mana), folhagem que balança
 - [ ] **Mapa de viagem** com 2 ou 3 regiões, sendo uma travada
 - [ ] **Save** lembrando regiões liberadas, baús abertos e magias conquistadas
 - [ ] **Teste visual automático**: screenshot de cada fase e personagem para pegar quebras antes de jogar
@@ -71,11 +75,10 @@ Uma fatia pequena que prova a fórmula inteira:
 ### Depois da fatia
 
 - [ ] Definir as **escolas de magia** e a cor/região de cada uma (um brilho roxo ao longe = algo de runas)
-- [ ] Refazer **Sentinela de Cristal** e **Guardião da Clareira** no estilo brinquedo, com a mesma fábrica de personagens
 - [ ] **Sistema de cutscenes** (roteiro em arquivo) e a apresentação do Guardião como primeira cena
 - [ ] Desenhar a primeira região completa com 2 ou 3 recompensas escondidas que liberem magias
 - [ ] Expandir o mundo com novas regiões conectadas, segredos, recompensas e inimigos
-- [ ] Escrever a premissa da história
+- [ ] Fechar a premissa da história (ideia do tempo invertido anotada em [docs/HISTORIA.md](docs/HISTORIA.md))
 - [ ] Ajustar o espaçamento da barra de vida do Boss em janelas mais estreitas (para não encostar na barra de Mana / botão `Som [M]`)
 
 ### Decisões a tomar mais tarde
@@ -98,6 +101,13 @@ npm run dev
 Abra o endereço mostrado no terminal (por padrão `http://localhost:5173`) e clique em **Jogar Agora**.
 
 - Já tem o projeto? Use `git pull` e rode `npm install` de novo (o `node_modules` não fica no git: cada sistema instala o seu).
+
+### Região nova (fase em código)
+
+- `http://localhost:5173/fase.html`: a **Clareira das Ruínas** montada pelo kit de peças, com o herói em código
+- Segredos da fase: baú escondido a leste (atrás das árvores, Dardo Triplo), pedra de inscrição no mirante oeste (Redemoinho), baú no corredor a noroeste, atrás do muro do santuário (Escudo) e a porta rúnica roxa ao norte (quebra com o Selo Rúnico [Q]) que guarda o Guardião, o mural e o baú dourado
+- Para teste: `?autoplay` pula a tela inicial, `?at=x,z` começa num ponto, `?zoom=40` afasta a câmera, `?debug&portas` já abre as portas rúnicas, `?semhud` esconde a HUD, `?autoplay&at=2,-14&sim=28&bot` roda um robô que quebra a porta, luta com o chefe e mostra o resultado no console
+- Outros robôs (com `?autoplay&sim=1`): `&bot=segredos` coleta tudo e evolui a espada (`&painel` deixa o painel do altar aberto), `&bot=impacto&at=-16.9,-11` confere quebra de objetos, escudo e dano da espada em números, `&bot=golpe&mira=1,0` congela um golpe para foto (`&magia=selo` lança uma magia no lugar; `sim=0.33` escolhe o instante), `&bot=magias&at=1,-1&sim=2` testa Redemoinho e Escudo contra os golems
 
 ### Prévia do herói em código
 

@@ -176,6 +176,23 @@ export const ANIM_RUN: ToyAnimation = {
   ],
 };
 
+const SLASH_END: Pose = {
+  joints: {
+    body: [0.2, -0.55, 0],
+    chest: [0.22, -0.6, 0],
+    head: [-0.1, 0.6, 0],
+    shoulderR: [-0.9, -0.6, 0.7],
+    elbowR: [-0.15, 0, 0],
+    shoulderL: [0.5, 0, 0.75],
+    elbowL: [-0.6, 0, 0],
+    hipL: [-0.7, 0, 0],
+    kneeL: [0.65, 0, 0],
+    hipR: [0.5, 0, 0],
+    kneeR: [0.35, 0, 0],
+  },
+  bodyY: -0.07,
+};
+
 /** Golpe da Lâmina: prepara por cima do ombro direito e corta na diagonal. */
 export const ANIM_SLASH: ToyAnimation = {
   duration: 0.5,
@@ -183,11 +200,11 @@ export const ANIM_SLASH: ToyAnimation = {
   keys: [
     { t: 0, pose: POSE_REST },
     {
-      t: 0.14,
+      t: 0.08,
       pose: {
         joints: {
-          body: [0, 0.35, 0],
-          chest: [-0.1, 0.45, 0],
+          body: [-0.08, 0.5, 0],
+          chest: [-0.15, 0.55, 0],
           head: [0, -0.4, 0],
           shoulderR: [-2.4, 0.2, -0.5],
           elbowR: [-1.0, 0, 0],
@@ -201,25 +218,8 @@ export const ANIM_SLASH: ToyAnimation = {
         bodyY: -0.02,
       },
     },
-    {
-      t: 0.26,
-      pose: {
-        joints: {
-          body: [0.12, -0.45, 0],
-          chest: [0.2, -0.55, 0],
-          head: [0, 0.45, 0],
-          shoulderR: [-0.9, -0.6, 0.6],
-          elbowR: [-0.2, 0, 0],
-          shoulderL: [0.3, 0, 0.6],
-          elbowL: [-0.5, 0, 0],
-          hipL: [-0.5, 0, 0],
-          kneeL: [0.45, 0, 0],
-          hipR: [0.35, 0, 0],
-          kneeR: [0.3, 0, 0],
-        },
-        bodyY: -0.05,
-      },
-    },
+    { t: 0.17, pose: SLASH_END },
+    { t: 0.3, pose: SLASH_END }, // segura o fim do corte: é o que dá peso
     { t: 0.5, pose: POSE_REST },
   ],
 };
@@ -253,10 +253,275 @@ export const ANIM_CAST: ToyAnimation = {
   ],
 };
 
+const SLASH2_END: Pose = {
+  joints: {
+    body: [0.15, 0.6, 0],
+    chest: [0.12, 0.65, 0],
+    head: [0, -0.6, 0],
+    shoulderR: [-1.35, 0.5, -1.35],
+    elbowR: [-0.1, 0, 0],
+    shoulderL: [-0.3, 0, 0.8],
+    elbowL: [-0.8, 0, 0],
+    hipL: [0.45, 0, 0],
+    kneeL: [0.35, 0, 0],
+    hipR: [-0.6, 0, 0],
+    kneeR: [0.55, 0, 0],
+  },
+  bodyY: -0.07,
+};
+
+/** Segundo golpe do combo: volta cortando da esquerda para a direita (revés). */
+export const ANIM_SLASH2: ToyAnimation = {
+  duration: 0.42,
+  loop: false,
+  keys: [
+    {
+      t: 0,
+      pose: {
+        joints: {
+          body: [0.12, -0.45, 0],
+          chest: [0.15, -0.5, 0],
+          head: [0, 0.4, 0],
+          shoulderR: [-1.1, -0.7, 0.7],
+          elbowR: [-0.5, 0, 0],
+          shoulderL: [0.3, 0, 0.5],
+          elbowL: [-0.5, 0, 0],
+          hipL: [-0.4, 0, 0],
+          kneeL: [0.35, 0, 0],
+          hipR: [0.3, 0, 0],
+          kneeR: [0.3, 0, 0],
+        },
+        bodyY: -0.04,
+      },
+    },
+    {
+      t: 0.13,
+      pose: SLASH2_END,
+    },
+    { t: 0.27, pose: SLASH2_END },
+    { t: 0.42, pose: POSE_REST },
+  ],
+};
+
+/** Golpe giratório (terceiro do combo): uma volta inteira com a espada aberta. */
+const SPIN_ARMS: Pose['joints'] = {
+  shoulderR: [-0.35, 0, -1.4],
+  elbowR: [-0.1, 0, 0],
+  shoulderL: [0.1, 0, 1.0],
+  elbowL: [-0.4, 0, 0],
+  hipL: [-0.35, 0, 0],
+  kneeL: [0.5, 0, 0],
+  hipR: [0.35, 0, 0],
+  kneeR: [0.5, 0, 0],
+};
+export const ANIM_SPIN: ToyAnimation = {
+  duration: 0.6,
+  loop: false,
+  keys: [
+    { t: 0, pose: POSE_REST },
+    { t: 0.1, pose: { joints: { ...SPIN_ARMS, body: [0.05, 0.6, 0], chest: [0, 0.3, 0] }, bodyY: -0.06 } },
+    { t: 0.22, pose: { joints: { ...SPIN_ARMS, body: [0.08, -1.6, 0], chest: [0, -0.2, 0] }, bodyY: -0.08 } },
+    { t: 0.32, pose: { joints: { ...SPIN_ARMS, body: [0.08, -3.7, 0], chest: [0, -0.2, 0] }, bodyY: -0.08 } },
+    { t: 0.42, pose: { joints: { ...SPIN_ARMS, body: [0.06, -5.6, 0], chest: [0, -0.1, 0] }, bodyY: -0.06 } },
+    { t: 0.6, pose: { ...POSE_REST, joints: { ...POSE_REST.joints, body: [0, -Math.PI * 2, 0] } } },
+  ],
+};
+
+/** Dardo: empurrão seco com a palma esquerda. */
+const DART_PUSH: Pose = {
+  joints: {
+    body: [0.14, -0.45, 0],
+    chest: [0.08, -0.4, 0],
+    head: [0, 0.65, 0],
+    shoulderL: [-1.55, 0.3, 0],
+    elbowL: [0, 0, 0],
+    shoulderR: [0.6, 0, -0.5],
+    elbowR: [-0.9, 0, 0],
+    hipL: [-0.6, 0, 0],
+    kneeL: [0.5, 0, 0],
+    hipR: [0.45, 0, 0],
+    kneeR: [0.2, 0, 0],
+  },
+  bodyY: -0.05,
+};
+export const ANIM_DART: ToyAnimation = {
+  duration: 0.42,
+  loop: false,
+  keys: [
+    { t: 0, pose: { joints: { body: [-0.05, 0.45, 0], chest: [0, 0.4, 0], shoulderL: [-0.6, 0, 0.5], elbowL: [-1.9, 0, 0], shoulderR: [-0.2, 0, -0.4], elbowR: [-0.5, 0, 0] } } },
+    { t: 0.07, pose: DART_PUSH },
+    { t: 0.24, pose: DART_PUSH },
+    { t: 0.42, pose: POSE_REST },
+  ],
+};
+
+/** Selo Rúnico: ergue as duas mãos e crava a magia no chão. */
+const SEAL_DOWN: Pose = {
+  joints: {
+    body: [0.45, 0, 0],
+    chest: [0.3, 0, 0],
+    head: [-0.45, 0, 0],
+    shoulderL: [-1.0, 0.2, -0.05],
+    elbowL: [-0.1, 0, 0],
+    shoulderR: [-1.0, -0.2, 0.05],
+    elbowR: [-0.1, 0, 0],
+    hipL: [-1.0, 0, 0.1],
+    kneeL: [1.0, 0, 0],
+    hipR: [-0.2, 0, -0.1],
+    kneeR: [1.0, 0, 0],
+  },
+  bodyY: -0.12,
+};
+export const ANIM_SEAL: ToyAnimation = {
+  duration: 0.75,
+  loop: false,
+  keys: [
+    { t: 0, pose: POSE_REST },
+    {
+      t: 0.16,
+      pose: {
+        joints: { body: [-0.15, 0, 0], chest: [-0.2, 0, 0], head: [-0.2, 0, 0], shoulderL: [-2.8, 0, 0.25], elbowL: [-0.3, 0, 0], shoulderR: [-2.8, 0, -0.25], elbowR: [-0.3, 0, 0] },
+        bodyY: 0.05,
+      },
+    },
+    { t: 0.27, pose: SEAL_DOWN },
+    { t: 0.55, pose: SEAL_DOWN },
+    { t: 0.75, pose: POSE_REST },
+  ],
+};
+
+/** Redemoinho: gira o corpo com o braço no alto, como quem mexe um caldeirão. */
+export const ANIM_VORTEX: ToyAnimation = {
+  duration: 0.65,
+  loop: false,
+  keys: [
+    { t: 0, pose: POSE_REST },
+    { t: 0.12, pose: { joints: { body: [0, 0.9, 0.1], chest: [0, 0.3, 0], shoulderL: [-2.5, 0, 0.7], elbowL: [-0.4, 0, 0], shoulderR: [0, 0, -1.0], elbowR: [-0.3, 0, 0], hipL: [-0.3, 0, 0], kneeL: [0.4, 0, 0] }, bodyY: -0.05 } },
+    { t: 0.3, pose: { joints: { body: [0.05, -2.6, -0.1], chest: [0, -0.3, 0], shoulderL: [-2.2, 0, 0.5], elbowL: [-0.2, 0, 0], shoulderR: [0, 0, -1.2], elbowR: [-0.2, 0, 0], hipR: [-0.3, 0, 0], kneeR: [0.4, 0, 0] }, bodyY: -0.03 } },
+    { t: 0.42, pose: { joints: { body: [0.12, -Math.PI * 2, 0], shoulderL: [-1.5, 0.2, 0], shoulderR: [0.2, 0, -0.6], elbowR: [-0.4, 0, 0], hipL: [-0.5, 0, 0], kneeL: [0.45, 0, 0], hipR: [0.3, 0, 0] }, bodyY: -0.05 } },
+    { t: 0.65, pose: { ...POSE_REST, joints: { ...POSE_REST.joints, body: [0, -Math.PI * 2, 0] } } },
+  ],
+};
+
+/** Escudo: cruza os braços encolhido e abre de uma vez. */
+export const ANIM_GUARD: ToyAnimation = {
+  duration: 0.5,
+  loop: false,
+  keys: [
+    { t: 0, pose: POSE_REST },
+    {
+      t: 0.09,
+      pose: {
+        joints: { body: [0.2, 0, 0], chest: [0.25, 0, 0], head: [0.2, 0, 0], shoulderL: [-1.1, 0, -0.55], elbowL: [-1.4, 0, 0], shoulderR: [-1.1, 0, 0.55], elbowR: [-1.4, 0, 0], hipL: [-0.8, 0, 0], kneeL: [1.2, 0, 0], hipR: [-0.8, 0, 0], kneeR: [1.2, 0, 0] },
+        bodyY: -0.13,
+      },
+    },
+    { t: 0.19, pose: { joints: { body: [-0.1, 0, 0], chest: [-0.25, 0, 0], head: [-0.15, 0, 0], shoulderL: [-0.4, 0, 1.6], elbowL: [-0.1, 0, 0], shoulderR: [-0.4, 0, -1.6], elbowR: [-0.1, 0, 0], hipL: [0, 0, 0.25], hipR: [0, 0, -0.25] }, bodyY: 0.05 } },
+    { t: 0.32, pose: { joints: { chest: [-0.15, 0, 0], shoulderL: [-0.3, 0, 1.4], shoulderR: [-0.3, 0, -1.4], hipL: [0, 0, 0.2], hipR: [0, 0, -0.2] } } },
+    { t: 0.5, pose: POSE_REST },
+  ],
+};
+
+/** Encolhido como uma bolinha: usado no rolamento e no mortal para trás. */
+export const POSE_TUCK: Pose = {
+  joints: {
+    body: [0.4, 0, 0],
+    chest: [0.45, 0, 0],
+    head: [0.35, 0, 0],
+    shoulderL: [-1.3, 0, 0.35],
+    elbowL: [-1.7, 0, 0],
+    shoulderR: [-1.3, 0, -0.35],
+    elbowR: [-1.7, 0, 0],
+    hipL: [-1.7, 0, 0.1],
+    kneeL: [2.1, 0, 0],
+    hipR: [-1.7, 0, -0.1],
+    kneeR: [2.1, 0, 0],
+  },
+  bodyY: -0.12,
+};
+export const ANIM_ROLL: ToyAnimation = { duration: 1, loop: true, keys: [{ t: 0, pose: POSE_TUCK }] };
+
+/** Salto lateral (com mira travada): pernas encolhidas e braços abertos. */
+export const POSE_HOP: Pose = {
+  joints: {
+    chest: [0.1, 0, 0],
+    shoulderL: [-0.3, 0, 0.8],
+    elbowL: [-0.5, 0, 0],
+    shoulderR: [-0.5, 0, -0.7],
+    elbowR: [-0.6, 0, 0],
+    hipL: [-0.7, 0, 0.15],
+    kneeL: [1.1, 0, 0],
+    hipR: [-0.5, 0, -0.15],
+    kneeR: [0.9, 0, 0],
+  },
+};
+export const ANIM_HOP: ToyAnimation = { duration: 1, loop: true, keys: [{ t: 0, pose: POSE_HOP }] };
+
+/** Recuo ao tomar dano. */
+export const ANIM_HURT: ToyAnimation = {
+  duration: 0.32,
+  loop: false,
+  keys: [
+    { t: 0, pose: POSE_REST },
+    {
+      t: 0.08,
+      pose: {
+        joints: {
+          body: [-0.25, 0, 0],
+          chest: [-0.3, 0, 0],
+          head: [-0.25, 0, 0],
+          shoulderL: [-0.4, 0, 0.9],
+          elbowL: [-0.4, 0, 0],
+          shoulderR: [-0.4, 0, -0.9],
+          elbowR: [-0.5, 0, 0],
+          hipL: [0.2, 0, 0],
+          hipR: [-0.3, 0, 0],
+          kneeR: [0.3, 0, 0],
+        },
+        bodyY: -0.02,
+      },
+    },
+    { t: 0.32, pose: POSE_REST },
+  ],
+};
+
+/** Caído (sem forças): braços abertos; o controlador deita o corpo. */
+export const ANIM_DOWN: ToyAnimation = {
+  duration: 1,
+  loop: true,
+  keys: [
+    {
+      t: 0,
+      pose: {
+        joints: {
+          head: [-0.2, 0.3, 0],
+          shoulderL: [0, 0, 1.2],
+          elbowL: [-0.3, 0, 0],
+          shoulderR: [0, 0, -1.1],
+          elbowR: [-0.4, 0, 0],
+          hipL: [-0.2, 0, 0.15],
+          kneeL: [0.3, 0, 0],
+          hipR: [0, 0, -0.1],
+        },
+      },
+    },
+  ],
+};
+
 export const HERO_ANIMS = {
   idle: ANIM_IDLE,
   run: ANIM_RUN,
   slash: ANIM_SLASH,
+  slash2: ANIM_SLASH2,
+  spin: ANIM_SPIN,
   cast: ANIM_CAST,
+  dart: ANIM_DART,
+  seal: ANIM_SEAL,
+  vortex: ANIM_VORTEX,
+  guard: ANIM_GUARD,
+  roll: ANIM_ROLL,
+  hop: ANIM_HOP,
+  hurt: ANIM_HURT,
+  down: ANIM_DOWN,
 };
 export type HeroAnimName = keyof typeof HERO_ANIMS;

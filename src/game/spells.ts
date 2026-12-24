@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createRuneCircleTexture } from './textures';
-import { getTerrainHeight } from './world';
+import { getTerrainHeight, isShotBlocked } from './world';
 
 export interface DamageableTarget {
   id: string;
@@ -13,6 +13,10 @@ export interface DamageableTarget {
 }
 
 export interface CombatFeedback {
+  /** Regiões claras: pilar do Selo translúcido em vez de brilho somado (que estourava em branco). */
+  brightWorld?: boolean;
+  /** Região nova: o projétil bateu num objeto da fase? (o protótipo não usa) */
+  shotHitsWorld?(pos: THREE.Vector3, vel: THREE.Vector3): boolean;
   hitstop(seconds: number): void;
   shake(intensity: number): void;
   onPlayerSpellHit(manaGain: number, heavy: boolean): void;
@@ -80,10 +84,27 @@ interface ShockwaveRing {
   hitPlayer: boolean;
 }
 
+/** Transparência do pilar: cheia embaixo, sumindo no alto. */
+function createPillarFade(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 4;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createLinearGradient(0, 0, 0, 64);
+  g.addColorStop(0.3, '#000000');
+  g.addColorStop(1, '#ffffff');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 4, 64);
+  return new THREE.CanvasTexture(c);
+}
+
 export class SpellAndVfxSystem {
   private readonly scene: THREE.Scene;
   private readonly feedback: CombatFeedback;
   private readonly runeTex: THREE.CanvasTexture;
+  private readonly pillarFade: THREE.CanvasTexture | null;
+  /** Multiplica o brilho do pilar e da luz do Selo. */
+  private readonly power: number;
 
   private readonly sparkGeo = new THREE.OctahedronGeometry(0.11, 0);
   private readonly crystalGeo = new THREE.OctahedronGeometry(0.26, 0);
@@ -98,6 +119,8 @@ export class SpellAndVfxSystem {
   constructor(scene: THREE.Scene, feedback: CombatFeedback) {
     this.scene = scene;
     this.feedback = feedback;
+    this.pillarFade = feedback.brightWorld ? createPillarFade() : null;
+    this.power = feedback.brightWorld ? 0.55 : 1;
     this.runeTex = createRuneCircleTexture('#4ff3ff', '#ffd966');
   }
 
@@ -333,10 +356,11 @@ export class SpellAndVfxSystem {
 
     const pillarGeo = new THREE.CylinderGeometry(radius * 0.55, radius * 0.78, 12.5, 18, 1, true);
     const pillarMat = new THREE.MeshBasicMaterial({
-      color: '#5cf2ff',
+      color: this.feedback.brightWorld ? '#4cc6f2' : '#5cf2ff',
       transparent: true,
       opacity: 0,
-      blending: THREE.AdditiveBlending,
+      alphaMap: this.pillarFade,
+      blending: this.feedback.brightWorld ? THREE.NormalBlending : THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
@@ -417,7 +441,7 @@ export class SpellAndVfxSystem {
     playerPos: THREE.Vector3,
     playerRadius: number,
     playerGroundedY: number,
-    onRuneExplode?: () => void,
+    onRuneExplode?: (center: THREE.Vector3, radius: number) => void,
   ): void {
     // 1. Particles
     for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -481,6 +505,16 @@ export class SpellAndVfxSystem {
 
       let remove = proj.life <= 0 || proj.pos.y < getTerrainHeight(proj.pos.x, proj.pos.z) - 0.1;
 
+      if (!remove && isShotBlocked(proj.pos.x, proj.pos.z)) {
+        this.spawnBurst(proj.pos, proj.isEnemy ? '#ff6bc9' : '#7cf7ff', 6, 3.5, -6, 0.7);
+        remove = true;
+      }
+
+      if (!remove && this.feedback.shotHitsWorld?.(proj.pos, proj.vel)) {
+        this.spawnBurst(proj.pos, proj.isEnemy ? '#ff6bc9' : '#7cf7ff', 6, 3.5, -6, 0.7);
+        remove = true;
+      }
+
       if (!remove && !proj.isEnemy) {
         for (const e of enemies) {
           if (!e.alive) continue;
@@ -521,7 +555,7 @@ export class SpellAndVfxSystem {
         const t = Math.min(1, r.elapsed / r.chargeTime);
         const eased = 1 - Math.pow(1 - t, 3);
         r.circle.scale.setScalar(0.35 + eased * 0.65);
-        r.circle.rotation.z += dt * (2.5 + t * 8.0);
+        r.circle.rotation.y += dt * (2.5 + t * 8.0);
         r.light.intensity = 6 + t * 14;
         if (Math.random() < 0.45) {
           const ang = Math.random() * Math.PI * 2;
@@ -539,12 +573,12 @@ export class SpellAndVfxSystem {
         if (r.elapsed >= r.chargeTime) {
           r.detonated = true;
           r.elapsed = 0;
-          r.pillarMat.opacity = 0.78;
+          r.pillarMat.opacity = 0.78 * this.power;
           r.ringMat.opacity = 0.95;
-          r.light.intensity = 28;
+          r.light.intensity = 28 * this.power;
           this.feedback.shake(0.45);
           this.feedback.hitstop(0.055);
-          onRuneExplode?.();
+          onRuneExplode?.(r.center, r.radius);
           this.spawnBurst(r.center.clone().add(new THREE.Vector3(0, 0.8, 0)), '#6ef6ff', 26, 9.5, -5, 1.4);
           this.spawnBurst(r.center.clone().add(new THREE.Vector3(0, 0.5, 0)), '#ffe066', 14, 7.5, -3, 1.25);
 
@@ -573,11 +607,11 @@ export class SpellAndVfxSystem {
           continue;
         }
         r.pillar.scale.set(1 + dtAfter * 0.25, 1, 1 + dtAfter * 0.25);
-        r.pillarMat.opacity = 0.78 * (1 - dtAfter);
+        r.pillarMat.opacity = 0.78 * this.power * (1 - dtAfter);
         r.ring.scale.setScalar(1 + dtAfter * r.radius * 1.45);
         r.ringMat.opacity = 0.95 * (1 - dtAfter);
         r.circleMat.opacity = 0.9 * (1 - dtAfter);
-        r.light.intensity = 28 * (1 - dtAfter);
+        r.light.intensity = 28 * this.power * (1 - dtAfter);
       }
     }
 
@@ -618,6 +652,7 @@ export class SpellAndVfxSystem {
 
   public dispose(): void {
     this.runeTex.dispose();
+    this.pillarFade?.dispose();
     this.sparkGeo.dispose();
     this.crystalGeo.dispose();
     this.enemyOrbGeo.dispose();

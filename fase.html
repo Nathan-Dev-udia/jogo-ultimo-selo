@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Projeto Mago — Clareira das Ruínas</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2310203a'/%3E%3Cpolygon points='16,3 27,16 16,29 5,16' fill='%234cf0ff' stroke='%23ffe066' stroke-width='2'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Nunito:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <main id="page-shell">
+      <header id="page-header">
+        <h1>Projeto Mago</h1>
+        <span class="header-hint">Clareira das Ruínas • Região nova (herói em código)</span>
+      </header>
+
+      <div id="game-stage" tabindex="0">
+        <canvas id="game-canvas"></canvas>
+        <div id="hud-root"></div>
+      </div>
+
+      <footer id="controls-strip">
+        <span><strong>WASD</strong> Mover</span>
+        <span><strong>Mouse</strong> Mirar</span>
+        <span><strong>Botão Esq.</strong> Lâmina</span>
+        <span><strong>Botão Dir.</strong> Dardo</span>
+        <span><strong>Q R F</strong> Magias</span>
+        <span><strong>Espaço / Shift</strong> Esquiva</span>
+        <span><strong>E</strong> Interagir</span>
+      </footer>
+    </main>
+    <script type="module" src="/src/regionMain.ts"></script>
+  </body>
+</html>

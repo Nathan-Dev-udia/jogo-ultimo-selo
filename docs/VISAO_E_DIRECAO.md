@@ -23,7 +23,7 @@ O coração do jogo é **explorar para ficar mais forte**: como em *Elden Ring*,
 
 **Não é roguelike.** As regiões são fixas, desenhadas à mão, e o progresso fica salvo.
 
-A história ainda não está definida. Por enquanto valem a premissa acima e o tom da seção 2.
+A história ainda não está definida (há uma ideia anotada em [HISTORIA.md](HISTORIA.md)). Por enquanto valem a premissa acima e o tom da seção 2.
 
 ## 2. Público e tom
 

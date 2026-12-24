@@ -55,7 +55,34 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
  * Deterministic terrain height function shared by terrain mesh, player, enemies,
  * props, projectiles, and camera clamping.
  */
+// ---------------------------------------------------------------------------
+// Ganchos para as fases novas (kit de peças): quando uma fase está carregada,
+// ela fornece a altura do chão e os limites/paredes. Sem fase, vale o mundo do protótipo.
+// ---------------------------------------------------------------------------
+type TerrainProvider = (x: number, z: number) => number;
+type BoundsResolver = (pos: THREE.Vector3, radius: number) => void;
+let terrainProvider: TerrainProvider | null = null;
+let boundsResolver: BoundsResolver | null = null;
+let shotBlocker: ((x: number, z: number) => boolean) | null = null;
+
+/** A fase carregada passa a responder pela altura do chão e pelas colisões com paredes. */
+export function setLevelPhysics(
+  terrain: TerrainProvider | null,
+  bounds: BoundsResolver | null,
+  blocksShot: ((x: number, z: number) => boolean) | null = null,
+): void {
+  shotBlocker = blocksShot;
+  terrainProvider = terrain;
+  boundsResolver = bounds;
+}
+
+/** Há parede alta aqui? (projéteis param nela; no protótipo antigo, nunca) */
+export function isShotBlocked(x: number, z: number): boolean {
+  return shotBlocker !== null && shotBlocker(x, z);
+}
+
 export function getTerrainHeight(x: number, z: number): number {
+  if (terrainProvider) return terrainProvider(x, z);
   // Subtle organic rolling hills
   let h =
     Math.sin(x * 0.065) * Math.cos(z * 0.06) * 1.15 +
@@ -118,6 +145,11 @@ export function resolveHorizontalCollision(
         pos.x += minDist;
       }
     }
+  }
+
+  if (boundsResolver) {
+    boundsResolver(pos, entityRadius);
+    return;
   }
 
   // Keep inside the glade boundary

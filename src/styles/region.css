@@ -1,0 +1,228 @@
+/* Elementos próprios das regiões (fases novas): caixa de texto e cartão de título. */
+
+.dialog-box {
+  position: absolute;
+  left: 50%;
+  bottom: 7%;
+  transform: translateX(-50%);
+  width: min(760px, 86%);
+  padding: 18px 26px 22px;
+  background: linear-gradient(180deg, rgba(28, 34, 78, 0.94), rgba(20, 24, 58, 0.96));
+  border: 3px solid #9a95c6;
+  border-radius: 16px;
+  box-shadow: 0 0 0 3px rgba(20, 20, 40, 0.6), 0 10px 30px rgba(0, 0, 0, 0.35);
+  color: #f3eefc;
+  font-family: 'Nunito', system-ui, sans-serif;
+  font-size: 19px;
+  line-height: 1.45;
+  z-index: 30;
+  pointer-events: auto;
+}
+.dialog-box.hidden {
+  display: none;
+}
+.dialog-title {
+  font-family: 'Cinzel', serif;
+  font-weight: 700;
+  color: #5fe0d6;
+  font-size: 17px;
+  letter-spacing: 0.06em;
+  margin-bottom: 6px;
+}
+.dialog-next {
+  position: absolute;
+  right: 18px;
+  bottom: 10px;
+  font-size: 13px;
+  color: #c8c2ea;
+  animation: dialog-bounce 1s ease-in-out infinite;
+}
+@keyframes dialog-bounce {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.region-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 18%;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+  z-index: 25;
+}
+.region-title.show {
+  opacity: 1;
+}
+.region-title .name {
+  font-family: 'Cinzel', serif;
+  font-weight: 800;
+  font-size: clamp(28px, 4.2vw, 52px);
+  color: #fff8e8;
+  text-shadow: 0 3px 0 #3b2f6b, 0 6px 18px rgba(20, 10, 50, 0.6);
+}
+.region-title .sub {
+  margin-top: 6px;
+  font-family: 'Nunito', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: clamp(14px, 1.6vw, 20px);
+  color: #dff6ff;
+  text-shadow: 0 2px 6px rgba(20, 10, 50, 0.7);
+}
+
+/* Barra de magias: espada separada, 4 magias, espaço "Oculta" para as não descobertas. */
+.region-hud .spell-bar {
+  display: none;
+}
+.spellbar {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  display: flex;
+  align-items: flex-end;
+  gap: 9px;
+  z-index: 14;
+  font-family: 'Nunito', system-ui, sans-serif;
+}
+.sb-divider {
+  width: 2px;
+  height: 56px;
+  align-self: center;
+  border-radius: 2px;
+  background: rgba(231, 185, 77, 0.55);
+}
+.sb-slot {
+  position: relative;
+  width: 74px;
+  height: 80px;
+  border-radius: 14px;
+  background: rgba(16, 24, 56, 0.88);
+  border: 2px solid #9a95c6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+.sb-sword {
+  border-color: #e7b94d;
+}
+.sb-icon svg {
+  display: block;
+  width: 32px;
+  height: 32px;
+}
+.sb-name {
+  font-size: 11px;
+  font-weight: 800;
+  color: #f6f2df;
+}
+.sb-level,
+.sb-key {
+  color: #ffe066;
+}
+.sb-key {
+  font-size: 11px;
+  font-weight: 800;
+}
+.sb-cost {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #7eeeff;
+}
+.sb-charges {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-size: 9px;
+  letter-spacing: -1px;
+  color: #bfe4ff;
+}
+.sb-cd {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: rgba(5, 10, 20, 0.72);
+}
+.sb-slot.no-mana {
+  filter: grayscale(0.7) brightness(0.65);
+}
+.sb-slot.locked {
+  border-style: dashed;
+  opacity: 0.7;
+}
+.sb-unknown {
+  height: 32px;
+  font-size: 24px;
+  font-weight: 800;
+  color: #9a95c6;
+}
+.sb-slot.discovered {
+  animation: sb-discover 0.7s ease-in-out 3;
+}
+@keyframes sb-discover {
+  50% {
+    transform: translateY(-8px) scale(1.12);
+    border-color: #ffe066;
+    box-shadow: 0 0 22px #ffe066;
+  }
+}
+
+/* Painel do Altar */
+.altar-panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(460px, 86%);
+  padding: 20px 26px;
+  text-align: center;
+  background: rgba(22, 27, 64, 0.96);
+  border: 3px solid #9a95c6;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  color: #f3eefc;
+  font-family: 'Nunito', system-ui, sans-serif;
+  font-size: 16px;
+  z-index: 30;
+  pointer-events: auto;
+}
+.altar-panel.hidden {
+  display: none;
+}
+.altar-panel p {
+  margin: 10px 0;
+}
+.altar-panel .ap-next {
+  color: #5fe0d6;
+}
+.altar-panel .ok {
+  color: #9be38a;
+}
+.altar-panel .missing {
+  color: #ff9c9c;
+}
+.ap-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+.altar-panel .fantasy-btn {
+  padding: 9px 20px;
+  font-size: 15px;
+}
+.altar-panel .fantasy-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

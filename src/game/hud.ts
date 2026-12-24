@@ -8,6 +8,14 @@ export interface BossHudSnapshot {
   maxHp: number;
 }
 
+/** Textos opcionais para outras telas/fases reaproveitarem a mesma HUD. */
+export interface HudCopy {
+  startTitle?: string;
+  startSubtitle?: string;
+  controlsHtml?: string;
+  defeatSubtitle?: string;
+}
+
 export class GameHUD {
   private readonly root: HTMLElement;
   private readonly container: HTMLDivElement;
@@ -52,6 +60,7 @@ export class GameHUD {
       onContinueExplore: () => void;
       onRestartAll: () => void;
     },
+    copy: HudCopy = {},
   ) {
     this.root = root;
     this.container = document.createElement('div');
@@ -155,6 +164,13 @@ export class GameHUD {
       </div>
     `;
     this.root.appendChild(this.container);
+    const setHtml = (sel: string, html: string | undefined): void => {
+      if (html !== undefined) this.container.querySelector(sel)!.innerHTML = html;
+    };
+    setHtml('.start-overlay .overlay-title', copy.startTitle);
+    setHtml('.start-overlay .overlay-subtitle', copy.startSubtitle);
+    setHtml('.controls-panel', copy.controlsHtml);
+    setHtml('.defeat-overlay .overlay-subtitle', copy.defeatSubtitle);
 
     this.heartsRow = this.container.querySelector('.hearts-row')!;
     this.heartsRow.querySelectorAll<HTMLSpanElement>('.heart').forEach((el) => this.heartEls.push(el));
@@ -222,12 +238,12 @@ export class GameHUD {
     this.toastTimer = duration;
   }
 
-  public setPrompt(label: string | null): void {
+  public setPrompt(label: string | null, key = 'E'): void {
     if (!label) {
       this.promptEl.classList.remove('visible');
       return;
     }
-    this.promptEl.innerHTML = `<span class="key">E</span>${label}`;
+    this.promptEl.innerHTML = `<span class="key">${key}</span>${label}`;
     this.promptEl.classList.add('visible');
   }
 

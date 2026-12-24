@@ -8,5 +8,13 @@ export default defineConfig({
   build: {
     target: 'es2022',
     outDir: 'dist',
+    // Várias páginas: protótipo antigo, região nova e prévia do herói
+    rollupOptions: {
+      input: {
+        main: 'index.html',
+        fase: 'fase.html',
+        heroPreview: 'hero-preview.html',
+      },
+    },
   },
 });

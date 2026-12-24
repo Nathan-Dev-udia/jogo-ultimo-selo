@@ -6,6 +6,8 @@ export interface EnemyCallbacks {
   onDamagePlayer(amount: number, sourcePos: THREE.Vector3): void;
   onEnemyDefeated(enemy: EnemyEntity): void;
   onBossShake(intensity: number): void;
+  /** Golpe pesado no chão (região nova: racha o piso e quebra o que estiver perto). */
+  onGroundSlam?(at: THREE.Vector3, radius: number): void;
 }
 
 export abstract class EnemyEntity implements DamageableTarget {
